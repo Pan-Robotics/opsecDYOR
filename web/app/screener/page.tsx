@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api, type TokenDetail } from "@/lib/api";
@@ -112,7 +113,7 @@ export default function ScreenerPage() {
         {PRESETS.map((p) => {
           const active = p.metric === metricKey && p.order === order;
           return (
-            <button key={p.label} onClick={() => { setMetricKey(p.metric); setOrder(p.order); }}
+            <button key={p.label} onClick={() => { track("screener_preset", p.label); setMetricKey(p.metric); setOrder(p.order); }}
               className={`pill border ${active ? "border-brand bg-brand/15 text-white" : "border-edge text-muted hover:text-white"}`}>
               {p.label}
             </button>
@@ -133,7 +134,7 @@ export default function ScreenerPage() {
           <div className="flex flex-col gap-1 text-xs text-muted">Order
             <div className="flex overflow-hidden rounded-lg border border-edge">
               {(["best", "worst"] as const).map((o) => (
-                <button key={o} onClick={() => setOrder(o)}
+                <button key={o} onClick={() => { track("screener_order", o); setOrder(o); }}
                   className={`flex-1 whitespace-nowrap px-2 py-2 text-xs sm:px-3 sm:py-1.5 sm:text-sm ${order === o ? "bg-brand/15 text-white" : "text-muted hover:text-white"}`}>
                   {o === "best" ? "Best first" : "Worst first"}
                 </button>

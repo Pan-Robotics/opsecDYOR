@@ -81,6 +81,11 @@ class Settings(BaseSettings):
     accounts_audience: str = "cryptoopsec"
     accounts_cookie: str = "__Secure-cos_at"
 
+    # Site analytics: where to push API / MCP call counts (accounts service, loopback) and
+    # the shared token. Unset token = counting is off.
+    analytics_url: str = "http://127.0.0.1:3020/analytics/server"
+    analytics_token: str | None = None
+
     # Stage 2 paid add-ons
     tokenterminal_api_key: str | None = None
     coinglass_api_key: str | None = None

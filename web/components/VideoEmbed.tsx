@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics";
 import { useState } from "react";
 
 // A YouTube embed that costs nothing until it is played: the poster frame and a
@@ -24,7 +25,7 @@ export default function VideoEmbed({ id, title, by }: { id: string; title: strin
         ) : (
           <button
             type="button"
-            onClick={() => setPlaying(true)}
+            onClick={() => { track("video_play", title.slice(0, 60)); setPlaying(true); }}
             aria-label={`Play video: ${title}`}
             className="group absolute inset-0 h-full w-full cursor-pointer"
           >

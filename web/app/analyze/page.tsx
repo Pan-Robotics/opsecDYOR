@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, type Analysis } from "@/lib/api";
@@ -47,6 +48,7 @@ function AnalyzeInner() {
 
   const runQuery = useCallback(async (query: string) => {
     if (!query.trim()) return;
+    track("analyze_run", query.trim());
     setLoading(true);
     setError(null);
     setResult(null);
@@ -84,6 +86,7 @@ function AnalyzeInner() {
 
   async function loadMemo() {
     if (!result?.resolved) return;
+    track("analyze_memo", result.resolved.gecko_id);
     setMemoLoading(true);
     try {
       const d = await api.memo(result.resolved.gecko_id, peerMode);

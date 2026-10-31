@@ -11,6 +11,7 @@ Next dev server on :3000 can call it.
 from __future__ import annotations
 
 import hmac
+import time
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query
@@ -36,6 +37,26 @@ from dyor.sample_data import SAMPLE_UNIVERSE
 
 app = FastAPI(title="DYOR API", version="0.1.0",
               description="Crypto token qualification: asset-class-aware scoring.")
+
+@app.middleware("http")
+async def _count_calls(request: Request, call_next):
+    """Per-endpoint call counts for the admin panel (dyor.telemetry; off without a token)."""
+    from dyor import telemetry
+
+    if not telemetry.enabled() or not request.url.path.startswith("/api/"):
+        return await call_next(request)
+    started = time.perf_counter()
+    ok = False
+    try:
+        response = await call_next(request)
+        ok = response.status_code < 500
+        return response
+    finally:
+        route = request.scope.get("route")
+        name = f"{request.method} {getattr(route, 'path', None) or 'unmatched'}"
+        kind = telemetry.classify_request(request.headers, request.client.host if request.client else None)
+        telemetry.record(kind, name, ok, (time.perf_counter() - started) * 1000)
+
 
 app.add_middleware(
     CORSMiddleware,

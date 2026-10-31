@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { fmtUsd, Spinner } from "@/components/ui";
@@ -48,12 +49,12 @@ export default function NarrativesPage() {
 
       <div className="flex flex-wrap items-center gap-2">
         {BY.map(([v, l]) => (
-          <button key={v} onClick={() => load(v)}
+          <button key={v} onClick={() => { track("narratives_load", v); load(v); }}
             className={`pill border ${by === v ? "border-brand bg-brand/15 text-white" : "border-edge text-muted hover:text-white"}`}>
             {l}
           </button>
         ))}
-        {!rows && !loading && <button onClick={() => load(by)} className="btn ml-auto">Load narratives</button>}
+        {!rows && !loading && <button onClick={() => { track("narratives_load", by); load(by); }} className="btn ml-auto">Load narratives</button>}
       </div>
 
       {loading && <div className="card"><Spinner label="Fetching CoinGecko categories..." /></div>}

@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import localFont from "next/font/local";
 import Nav from "@/components/Nav";
+import Analytics from "@/components/Analytics";
+import { Suspense } from "react";
 import { AppStateProvider } from "@/components/AppState";
 import { SITE, jsonLd, orgJsonLd, websiteJsonLd } from "@/lib/seo";
 
@@ -74,6 +76,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(websiteJsonLd()) }} />
         <AppStateProvider>
           <Nav />
+          <Suspense fallback={null}><Analytics /></Suspense>
           <main id="main" className="mx-auto max-w-6xl px-4 py-5 sm:py-8">{children}</main>
           <footer className="mx-auto max-w-6xl px-4 py-8 text-xs text-muted sm:py-10">
             <nav aria-label="Footer" className="mb-4 flex flex-wrap gap-x-4 gap-y-2.5">
@@ -85,6 +88,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               DYOR is a{" "}
               <a href={SITE.orgUrl} className="text-brand hover:text-brand2">CryptoOpsec</a>{" "}
               app tool: a free, open-data token scorer. Scores are 0 to 100 and asset-class-aware. Research aid, not investment advice.
+              {" "}Usage is counted anonymously, without cookies; Global Privacy Control is respected.
             </p>
           </footer>
         </AppStateProvider>

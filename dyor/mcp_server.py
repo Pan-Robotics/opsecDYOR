@@ -65,6 +65,27 @@ INSTRUCTIONS = (
 mcp = FastMCP("dyor", instructions=INSTRUCTIONS, transport_security=_TRANSPORT_SECURITY)
 
 
+def _counted(fn):
+    """Count each tool call for the admin panel's site analytics (dyor.telemetry; off without a token)."""
+    import functools
+    import time as _time
+
+    from dyor import telemetry
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        started = _time.perf_counter()
+        ok = False
+        try:
+            out = fn(*args, **kwargs)
+            ok = True
+            return out
+        finally:
+            telemetry.record("mcp", fn.__name__, ok, (_time.perf_counter() - started) * 1000)
+
+    return wrapper
+
+
 def _trim_analysis(d: dict[str, Any], peer_limit: int = 8) -> dict[str, Any]:
     """Keep the agent's context lean: cap the peer list."""
     if d.get("peers"):
@@ -73,6 +94,7 @@ def _trim_analysis(d: dict[str, Any], peer_limit: int = 8) -> dict[str, Any]:
 
 
 @mcp.tool()
+@_counted
 def analyze_token(query: str, peer_mode: str = "class",
                   penalize_missing_core: bool | None = None) -> dict[str, Any]:
     """Vet ONE crypto token. Resolve it by name ("Aave"), symbol ("UNI"), or
@@ -105,6 +127,7 @@ def analyze_token(query: str, peer_mode: str = "class",
 
 
 @mcp.tool()
+@_counted
 def resolve_token(query: str) -> dict[str, Any]:
     """Resolve a name/symbol/contract-address to a token's canonical identity
     WITHOUT scoring it (fast). Returns gecko_id, symbol, every chain it's deployed
@@ -120,6 +143,7 @@ def resolve_token(query: str) -> dict[str, Any]:
 
 
 @mcp.tool()
+@_counted
 def compare_tokens(queries: list[str], peer_mode: str = "class") -> dict[str, Any]:
     """Analyze and compare several tokens at once. Pass a list of names/symbols/
     addresses. Returns a compact ranked summary (token, class, score, tier,
@@ -147,6 +171,7 @@ def compare_tokens(queries: list[str], peer_mode: str = "class") -> dict[str, An
 
 
 @mcp.tool()
+@_counted
 def analyst_memo(query: str, peer_mode: str = "class") -> dict[str, Any]:
     """Generate a reasoned analyst memo for a token: verdict, what drove the
     score, risks, the framework's "break your thesis" questions answered WITH the
@@ -158,6 +183,7 @@ def analyst_memo(query: str, peer_mode: str = "class") -> dict[str, Any]:
 
 
 @mcp.tool()
+@_counted
 def screen_tokens(
     asset_class: str | None = None, min_tier: str | None = None,
     min_score: float | None = None, no_flags: bool = False,
@@ -184,6 +210,7 @@ def screen_tokens(
 
 
 @mcp.tool()
+@_counted
 def score_portfolio(tokens: list[str], peer_mode: str = "class") -> dict[str, Any]:
     """Score a portfolio of holdings (names/symbols/addresses). Returns tier
     distribution, asset-class exposure, average score, gate-flagged holdings, and
@@ -194,6 +221,7 @@ def score_portfolio(tokens: list[str], peer_mode: str = "class") -> dict[str, An
 
 
 @mcp.tool()
+@_counted
 def build_barbell(n_satellites: int = 5) -> dict[str, Any]:
     """Build the thesis' Barbell: a BTC monetary anchor + the top-N ungated,
     A/B-tier satellites from the saved universe. Concentrate, don't over-diversify."""
@@ -203,6 +231,7 @@ def build_barbell(n_satellites: int = 5) -> dict[str, Any]:
 
 
 @mcp.tool()
+@_counted
 def backtest() -> dict[str, Any]:
     """Does the tier predict forward returns? Computes per-tier average forward
     return + win-rate from persisted runs (entry price at collection to now). Small
@@ -213,6 +242,7 @@ def backtest() -> dict[str, Any]:
 
 
 @mcp.tool()
+@_counted
 def narratives(by: str = "market_cap_change_24h", top: int = 20) -> dict[str, Any]:
     """Which crypto sectors/narratives are heating up. Ranks CoinGecko's 700+
     categories by `by` = "market_cap_change_24h" (momentum), "market_cap", or
@@ -224,6 +254,7 @@ def narratives(by: str = "market_cap_change_24h", top: int = 20) -> dict[str, An
 
 
 @mcp.tool()
+@_counted
 def asset_classes() -> dict[str, Any]:
     """List DYOR's asset classes and what each is judged on, so you can explain
     WHY a token scored the way it did (e.g. Bitcoin has no 'fundamental' domain:
@@ -234,6 +265,7 @@ def asset_classes() -> dict[str, Any]:
 
 
 @mcp.tool()
+@_counted
 def methodology() -> dict[str, Any]:
     """How DYOR scores: domain weights, tier thresholds, the hard disqualifier
     gates, the treasury hurdle, and the metric glossary. Use this to cite or

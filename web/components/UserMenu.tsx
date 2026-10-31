@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { accountUrl, loginUrl, signOut, useAccount } from "@/lib/account";
@@ -23,7 +24,7 @@ export default function UserMenu() {
     return (
       <a
         href={loginUrl("/")}
-        onClick={(e) => { e.preventDefault(); window.location.assign(loginUrl(window.location.href)); }}
+        onClick={(e) => { e.preventDefault(); track("sign_in"); window.location.assign(loginUrl(window.location.href)); }}
         className="inline-flex min-h-[2rem] items-center rounded-lg border border-brand/40 px-3 text-xs font-semibold text-brand hover:bg-brand/10"
       >
         Sign in

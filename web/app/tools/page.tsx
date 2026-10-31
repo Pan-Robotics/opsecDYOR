@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics";
 import { useState } from "react";
 import { api, type BacktestResult, type BarbellResult, type PortfolioResult } from "@/lib/api";
 import { fmt, Spinner, TierBadge } from "@/components/ui";
@@ -29,6 +30,7 @@ function PortfolioTool() {
     const tokens = input.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean).join(",");
     if (!tokens) return;
     setLoading(true); setError(null); setRes(null);
+    track("tool_run", "portfolio");
     try { setRes(await api.portfolio(tokens)); }
     catch (e: any) { setError(e.message); }
     finally { setLoading(false); }
@@ -79,6 +81,7 @@ function BarbellTool() {
 
   async function run() {
     setLoading(true); setError(null); setRes(null);
+    track("tool_run", "barbell");
     try { setRes(await api.barbell(n)); }
     catch (e: any) { setError(e.message); }
     finally { setLoading(false); }
@@ -122,6 +125,7 @@ function BacktestTool() {
 
   async function run() {
     setLoading(true); setRes(null); setError(null);
+    track("tool_run", "backtest");
     try { setRes(await api.backtest()); }
     catch (e: any) { setError(e.message); }
     finally { setLoading(false); }

@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics";
 import { useEffect, useState } from "react";
 import { api, type OpenApiSchema } from "@/lib/api";
 import { Spinner } from "@/components/ui";
@@ -78,7 +79,7 @@ function CopyButton({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
-      onClick={() => { navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1200); }}
+      onClick={() => { track("copy", text.split(/\s+/).slice(0, 3).join(" ").slice(0, 40)); navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1200); }}
       className="rounded-md border border-edge bg-panel2 px-2 py-1 text-xs text-muted hover:text-white"
     >
       {done ? "copied ✓" : "copy"}

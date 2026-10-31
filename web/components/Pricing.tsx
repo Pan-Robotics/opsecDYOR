@@ -1,4 +1,5 @@
 "use client";
+import { track } from "@/lib/analytics";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CONTACT_KINDS, captureCampaign, isWaitlistTier, joinWaitlist, leaveWaitlist, loginUrl, useAccount, type ContactKind, type WaitlistTier } from "@/lib/account";
@@ -41,6 +42,7 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
   const waitlist = user?.waitlist ?? null;
 
   const openFor = (tier: WaitlistTier) => {
+    track("waitlist_open", tier);
     setError(null); setJustJoined(null);
     if (waitlist && !open) { setKind(waitlist.contact_kind ?? "email"); setContact(waitlist.contact ?? ""); setNote(waitlist.note ?? ""); }
     setOpen(tier);
@@ -66,6 +68,7 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
     }
     writeDraft(null);
     setUser({ ...user, waitlist: r.waitlist });
+    track("waitlist_join", tier);
     setOpen(null); setJustJoined(tier);
   };
 

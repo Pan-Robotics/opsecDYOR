@@ -77,11 +77,11 @@ export default function Home() {
           </p>
         </div>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/analyze" className="btn">🔍 Analyze a token</Link>
-          <Link href="/screener" className="btn-ghost">Open the screener</Link>
-          <Link href="/methodology" className="btn-ghost !text-muted hover:!text-white">How scoring works</Link>
+          <Link href="/analyze" className="btn" data-track="cta" data-track-subject="hero-analyze">🔍 Analyze a token</Link>
+          <Link href="/screener" className="btn-ghost" data-track="cta" data-track-subject="hero-screener">Open the screener</Link>
+          <Link href="/methodology" className="btn-ghost !text-muted hover:!text-white" data-track="cta" data-track-subject="hero-methodology">How scoring works</Link>
           {/* straight to the plans and the waitlist; green so it stands apart from the gold actions */}
-          <a href="#pricing" className="inline-flex min-h-[2.5rem] items-center justify-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-[#04101b] transition hover:bg-emerald-400">
+          <a href="#pricing" data-track="join_now" data-track-subject="hero" className="inline-flex min-h-[2.5rem] items-center justify-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-[#04101b] transition hover:bg-emerald-400">
             Join now
           </a>
         </div>
