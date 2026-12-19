@@ -1,0 +1,4 @@
+# Check out with LF everywhere, including on Windows: the VPS is Linux and
+# DYOR / Accounts deploy by rsync of the working tree, so a CRLF checkout
+# would ship broken shell scripts and configs.
+* text=auto eol=lf

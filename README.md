@@ -9,7 +9,7 @@ open data. Live at [dyor.cryptoopsec.com](https://dyor.cryptoopsec.com) as a
 web app, a REST API and a hosted MCP server.
 
 This is the implementation of the build plan in
-[Crypto Token Qualification Framework](Crypto%20Token%20Qualification%20Framework:%20Validation,%20Data-Source%20Matrix,%20Scoring%20Methodology%20&%20Build%20Plan.md)
+[Crypto Token Qualification Framework](docs/token-qualification-framework.md)
 (Part 4 — Architecture & TDD). Current state, architecture and known limits:
 [docs/PROJECT-STATE.md](docs/PROJECT-STATE.md).
 

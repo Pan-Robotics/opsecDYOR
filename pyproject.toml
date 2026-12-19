@@ -20,6 +20,10 @@ dependencies = [
     "fastapi>=0.110",
     "uvicorn>=0.27",
     "mcp>=1.2",
+    # dyor/api/auth.py verifies the CryptoOpsec Accounts ES256 cookie; ES256
+    # needs the `crypto` extra (cryptography). Was only present transitively
+    # (PyJWT via mcp) plus a hand install on the server.
+    "pyjwt[crypto]>=2.8",
 ]
 
 [project.optional-dependencies]
