@@ -146,6 +146,9 @@ class CoinGeckoClient(BaseClient):
             "watchlist_users": data.get("watchlist_portfolio_users"),
             "max_supply_infinite": md.get("max_supply_infinite"),
             "github_repos": [r for r in repos if r],
+            # the chain the token is native to (None for a chain's own coin):
+            # which deployment GoPlus / DexScreener should read
+            "asset_platform_id": data.get("asset_platform_id"),
         }
 
     def market_chart(self, coin_id: str, days: int = 30, vs_currency: str = "usd") -> dict[str, Any]:

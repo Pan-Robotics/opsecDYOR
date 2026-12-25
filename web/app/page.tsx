@@ -34,7 +34,7 @@ const FEATURES: { href: string; icon: string; title: string; body: string; tag: 
 ];
 
 const STEPS = [
-  ["Ingest", "Live data from free, open sources: DefiLlama, CoinGecko, CryptoRank, Ethplorer, Santiment, GitHub, Sourcify."],
+  ["Ingest", "Live data from free, open sources: DefiLlama, CoinGecko, Santiment, Coin Metrics, GoPlus, DexScreener, growthepie, Ethplorer, GitHub, Sourcify."],
   ["Classify", "Type each token (DeFi, L1, monetary, memecoin, stablecoin) and judge it on what matters for it."],
   ["Measure", "Derived metrics: P/F, P/S, FDV/MCAP, token-sink, unlock overhang, holder concentration, growth."],
   ["Score", "Normalize across same-class peers, weight by domain, then gate: hard red flags cap or zero the score."],
@@ -184,7 +184,7 @@ export default function Home() {
       <section className="grid gap-4 md:grid-cols-3">
         <div className="card">
           <div className="font-semibold text-white">🚫 The gate</div>
-          <p className="mt-1 text-sm text-muted">Hard disqualifiers <b className="text-white">cap or zero</b> a score so a flaw cannot be averaged away: extreme FDV/MCAP, no audit on record (DefiLlama), or a dead token (no push in six months or more on any GitHub account we can find for it and no Santiment dev activity to contradict that, or near-zero volume). Contract-verification and team gates need keyed sources and are marked inactive on open data.</p>
+          <p className="mt-1 text-sm text-muted">Hard disqualifiers <b className="text-white">cap or zero</b> a score so a flaw cannot be averaged away: extreme FDV/MCAP, no audit on record (DefiLlama), an unverified or honeypot contract (GoPlus), a memecoin whose mint or freeze authority is still live, or a dead token (no push in six months or more on any GitHub account we can find for it and no Santiment dev activity to contradict that, or near-zero volume). The team-anonymity gate needs a keyed source and is marked inactive on open data.</p>
         </div>
         <div className="card">
           <div className="font-semibold text-white">🎯 Confidence + robustness</div>

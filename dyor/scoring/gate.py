@@ -81,12 +81,30 @@ def _dead_token(rec: dict, _rule: dict, cfg: dict) -> bool:
     return vol is not None and vol < crit.get("min_daily_volume_usd", 1000.0)
 
 
+def _honeypot(rec: dict, _rule: dict, _cfg: dict) -> bool:
+    """GoPlus simulated a sell and it failed, or the sell tax is above 50%."""
+    return rec.get("honeypot") is True
+
+
+def _supply_control(rec: dict, rule: dict, _cfg: dict) -> bool:
+    """A live mint / freeze authority, only for the classes the rule names (a
+    memecoin's supply is supposed to be fixed; a protocol token's often is not)."""
+    if rec.get("supply_control") is not True:
+        return False
+    classes = rule.get("classes")
+    return not classes or rec.get("_class") in classes
+
+
 # Rules whose inputs the open-data collector actually produces. `audited` comes
-# from DefiLlama's audit record (since 2026-09-26). `team_anonymous` has no
-# keyless source, and `contract_verified` is True-or-None by design (Sourcify
-# can't prove a negative), so `unverified_contract` never fires on live data.
-# The methodology surfaces this rather than listing five "active" gates.
-OPEN_DATA_ACTIVE: frozenset[str] = frozenset({"extreme_fdv_mcap", "dead_token", "no_audit"})
+# from DefiLlama's audit record (since 2026-09-26). `contract_verified` was
+# True-or-None while Sourcify was its only source (it can't prove a negative);
+# GoPlus reads explorer verification and can say False, so `unverified_contract`
+# fires since 2026-12-25, as do `honeypot` and `supply_control` (GoPlus too).
+# `team_anonymous` has no keyless source. The methodology surfaces this rather
+# than listing every configured gate as active.
+OPEN_DATA_ACTIVE: frozenset[str] = frozenset({
+    "extreme_fdv_mcap", "dead_token", "no_audit", "unverified_contract", "honeypot", "supply_control",
+})
 
 
 def rule_activity(config: dict | None = None) -> dict[str, dict]:
@@ -104,6 +122,8 @@ RULES = {
     "no_audit": _no_audit,
     "extreme_fdv_mcap": _extreme_fdv_mcap,
     "dead_token": _dead_token,
+    "honeypot": _honeypot,
+    "supply_control": _supply_control,
 }
 
 

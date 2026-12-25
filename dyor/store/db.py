@@ -21,6 +21,7 @@ from typing import Any
 import duckdb
 
 from dyor.config import PROJECT_ROOT, load_config
+from dyor.history_features import add_watchlist_growth
 
 DEFAULT_DB_PATH = PROJECT_ROOT / "data" / "dyor.duckdb"
 
@@ -82,6 +83,7 @@ def persist_records(con: duckdb.DuckDBPyConnection, records: list[dict[str, Any]
     """
     now = datetime.now(timezone.utc)
     run_id = _new_run_id(now)
+    add_watchlist_growth(con, records, now)
     con.executemany(
         "INSERT INTO token_records VALUES (?, ?, ?, ?)",
         [[run_id, now, r.get("token"), json.dumps(r)] for r in records],
@@ -174,6 +176,7 @@ def upsert_into_latest_run(con: duckdb.DuckDBPyConnection, record: dict[str, Any
         "SELECT run_id FROM token_records ORDER BY collected_at DESC LIMIT 1"
     ).fetchone()
     run_id = run[0] if run else _new_run_id(now)
+    add_watchlist_growth(con, [record], now)
     con.execute(
         "DELETE FROM token_records WHERE run_id = ? AND token = ?", [run_id, token]
     )
@@ -260,6 +263,7 @@ def upsert_reference(con: duckdb.DuckDBPyConnection, asset_class: str,
     if not records:
         return 0
     now = datetime.now(timezone.utc)
+    add_watchlist_growth(con, records, now)
     con.executemany(
         "INSERT INTO reference_records VALUES (?, ?, ?, ?)",
         [[asset_class, r.get("token"), now, json.dumps(r)] for r in records],

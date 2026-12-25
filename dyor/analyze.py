@@ -82,12 +82,12 @@ def target_from_resolved(
 ) -> Target:
     """Build a fully-enriched Target from a resolved token (same enrichment as
     the universe builder and the reference baskets — see universe.make_target)."""
-    from dyor.universe import make_target
+    from dyor.universe import make_target, norm_address
 
     return make_target(
         resolved.gecko_id,
         dl_info=dl_index.get(resolved.gecko_id),
-        platforms={k: v.lower() for k, v in resolved.platforms.items() if v},
+        platforms={k: norm_address(v) for k, v in resolved.platforms.items() if v and v.strip()},
         chain=(chains or {}).get(resolved.gecko_id),
     )
 
@@ -164,6 +164,7 @@ def _analyze_locked(query, cfg, *, peers, peer_mode, penalize_missing_core, use_
         from dyor.feeds import carry_forward
 
         carry_forward(record, stored[0], str(stored[1]) if stored[1] else None)
+    _add_trend(record)
     if persist:
         _persist_live(record)
     live_peers = [r for r in records if r.get("token") != target.gecko_id]
@@ -214,6 +215,21 @@ def _persist_live(record: dict) -> bool:
         except Exception:
             time.sleep(0.05 * (3 ** attempt))
     return False
+
+
+def _add_trend(record: dict) -> None:
+    """History features (the watchlist trend) from the store, read-only."""
+    try:
+        from dyor.history_features import add_watchlist_growth
+        from dyor.store import db
+
+        con = db.connect(read_only=True)
+        try:
+            add_watchlist_growth(con, [record])
+        finally:
+            con.close()
+    except Exception:
+        pass
 
 
 def _stored_record(token: str):

@@ -22,11 +22,20 @@ from typing import Any, Callable
 import httpx
 
 from dyor.config import get_settings, load_config, redact_secrets
+from dyor.ingestion import coinmetrics as cm_mod
+from dyor.ingestion import dexscreener as dex_mod
+from dyor.ingestion import goplus as gp_mod
+from dyor.ingestion import llama_unlocks as lu_mod
 from dyor.ingestion.coingecko import CoinGeckoClient
+from dyor.ingestion.coinmetrics import CM_ASSETS, CoinMetricsClient
 from dyor.ingestion.cryptorank import CryptoRankClient
 from dyor.ingestion.defillama import DefiLlamaClient
+from dyor.ingestion.dexscreener import DEX_CHAINS, DexScreenerClient
 from dyor.ingestion.ethplorer import EthplorerClient
 from dyor.ingestion.github import GitHubClient
+from dyor.ingestion.goplus import GOPLUS_CHAINS, GoPlusClient
+from dyor.ingestion.growthepie import GTP_CHAINS, GrowthepieClient
+from dyor.ingestion.llama_unlocks import LlamaUnlocksClient
 from dyor.ingestion.santiment import SLUG_OVERRIDES, SantimentClient, resolve_slug_map
 from dyor.ingestion.sourcify import SourcifyClient
 from dyor.classes import classify_asset
@@ -76,6 +85,10 @@ class Target:
     # serves neither fees nor TVL (a few umbrellas, e.g. bonkfun, answer 400).
     # Last on purpose: callers build Targets positionally.
     defillama_fallback_slug: str | None = None
+    # CoinGecko platform → contract, every chain (added 2026-12-25): GoPlus,
+    # DexScreener and the unlock index pick the deployment they can read.
+    # A tuple of pairs so the dataclass stays frozen/hashable.
+    platforms: tuple[tuple[str, str], ...] = ()
 
 
 # A small default DeFi universe: fee-generating protocols with known CoinGecko
@@ -273,6 +286,12 @@ def build_record(
     sentiment_votes_up_pct: float | None = None,
     unlock_inputs: dict[str, Any] | None = None,
     github_account: str | None = None,
+    inflation_rate: float | None = None,
+    dex_liquidity: float | None = None,
+    honeypot: bool | None = None,
+    supply_control: bool | None = None,
+    holder_count: float | None = None,
+    extra_inputs: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Pure transform: raw API payloads → one scoring record.
 
@@ -319,6 +338,8 @@ def build_record(
         # --- tokenomics ---
         "fdv_mcap_ratio": fdv_mcap,
         "float_ratio": tokenomics.float_ratio(circ, total),
+        # annual supply growth (Coin Metrics supply history; L1 + monetary)
+        "inflation_rate": inflation_rate,
         # token-sink: compare holders-rev and revenue over the SAME window
         "value_accrual": tokenomics.value_accrual(va_num, va_den),
         # unlock overhang: locked-supply % when vesting (CryptoRank v0, open)
@@ -329,11 +350,15 @@ def build_record(
         ),
         # --- on-chain ---
         "top10_concentration": top10_concentration,  # Ethplorer (ETH ERC-20s)
-        "address_growth": address_growth,             # Santiment
+        "address_growth": address_growth,             # Santiment, else Coin Metrics / growthepie
+        "dex_liquidity": dex_liquidity,               # DexScreener pools ÷ market cap
         # --- social ---
         "social_trend": social_trend,          # Santiment (key-gated)
         "social_sentiment": social_sentiment,  # CoinGecko up-votes (keyless, coarse)
         "watchlist_users": watchlist_users,    # CoinGecko watchlist count (keyless, broad)
+        # ~28-day change in watchlist_users from DYOR's own stored runs; set at
+        # persist / analysis time by dyor.history_features (needs the store)
+        "watchlist_growth": None,
         # --- dev ---
         "dev_activity": dev_activity,                  # Santiment mean dev events/day (scored level)
         "dev_commit_trend": dev_commit_trend,          # Santiment dev-activity trend (informational)
@@ -346,6 +371,10 @@ def build_record(
         "contract_verified": contract_verified,
         # --- gate input: audit on record (DefiLlama; True / explicit False / None) ---
         "audited": audited,
+        # --- gate inputs: GoPlus contract risk (True / False / None) ---
+        "honeypot": honeypot,              # cannot be sold freely
+        "supply_control": supply_control,  # live mint/freeze authority or owner mint
+        "holder_count": holder_count,      # informational
         # --- informational (not scored): VC backing from CryptoRank v0 ---
         "num_vc_backers": (vc or {}).get("num_backers"),
         "had_public_sale": (vc or {}).get("had_public_sale"),
@@ -386,6 +415,7 @@ def build_record(
             "sentiment_votes_up_pct": sentiment_votes_up_pct,
             "watchlist_users": watchlist_users,
             "audited": audited,
+            **(extra_inputs or {}),
         },
     }
 
@@ -400,6 +430,11 @@ def source_links(
     eth_contract: str | None = None,
     verify_address: str | None = None,
     cryptorank_key: str | None = None,
+    goplus: tuple[str, str] | None = None,
+    unlocks_key: str | None = None,
+    coinmetrics_asset: str | None = None,
+    growthepie_key: str | None = None,
+    dexscreener: tuple[str, str] | None = None,
 ) -> dict[str, str | None]:
     """Where a reader can see each feed's own page for this token — one entry
     per feed in `_feeds`, None when the feed had no identifier to look up."""
@@ -414,6 +449,13 @@ def source_links(
         "ethplorer": f"https://ethplorer.io/address/{quote(eth_contract)}" if eth_contract else None,
         "sourcify": f"https://sourcify.dev/#/lookup/{quote(verify_address)}" if verify_address else None,
         "cryptorank": f"https://cryptorank.io/price/{quote(cryptorank_key)}" if cryptorank_key else None,
+        "goplus": (f"https://gopluslabs.io/token-security/{quote(goplus[0])}/{quote(goplus[1])}"
+                   if goplus else None),
+        "unlocks": f"https://defillama.com/unlocks/{quote(unlocks_key)}" if unlocks_key else None,
+        "coinmetrics": ("https://charts.coinmetrics.io/crypto-data/" if coinmetrics_asset else None),
+        "growthepie": f"https://www.growthepie.com/chains/{quote(growthepie_key)}" if growthepie_key else None,
+        "dexscreener": (f"https://dexscreener.com/{quote(dexscreener[0])}/{quote(dexscreener[1])}"
+                        if dexscreener else None),
     }
 
 
@@ -499,6 +541,40 @@ def github_accounts(gecko_id: str, configured_org: str | None,
     return out[:MAX_GITHUB_ACCOUNTS]
 
 
+# Platform order when the token's native chain is unknown or unsupported:
+# Ethereum first (also Ethplorer's chain), then Solana and the larger EVM chains.
+PLATFORM_PREFERENCE = ("ethereum", "solana", "binance-smart-chain", "base", "arbitrum-one",
+                       "polygon-pos", "avalanche", "optimistic-ethereum", "tron")
+
+
+def pick_platform(platforms: dict[str, str] | None, native: str | None,
+                  supported: dict[str, str]) -> tuple[str, str] | None:
+    """(platform, address) of the deployment a source should read: the token's
+    NATIVE chain when the source covers it (a Solana token's Ethereum entry is
+    a bridged wrapper whose holders say nothing about the token), else the
+    first supported chain in PLATFORM_PREFERENCE, else any supported one."""
+    plats = {k: v for k, v in (platforms or {}).items() if v}
+    if native and native in plats and native in supported:
+        return native, plats[native]
+    for p in PLATFORM_PREFERENCE:
+        if p in plats and p in supported:
+            return p, plats[p]
+    for p, addr in plats.items():
+        if p in supported:
+            return p, addr
+    return None
+
+
+def growth_from_values(values: list[float | None], window_days: int, source: str) -> dict[str, Any] | None:
+    """The address-growth reduction (early vs late third of the window) over a
+    non-Santiment daily series, with its working for the ledger."""
+    vals = [v for v in values[-window_days:]]
+    d = onchain.series_growth_detail(vals)
+    if not d or d.get("growth") is None:
+        return None
+    return {**d, "source": source, "window_days": window_days}
+
+
 def _safe(call: Callable[[], Any]) -> Any | None:
     """Run a network call, swallowing 4xx/transport errors into None. Kept for
     the module-level helpers; the Collector uses `_try` so failures are logged
@@ -559,6 +635,12 @@ class Collector:
         self.cr = CryptoRankClient(self.config, use_cache=use_cache)
         self.eth = EthplorerClient(self.config, use_cache=use_cache)
         self.sf = SourcifyClient(self.config, use_cache=use_cache)
+        # keyless open-data feeds added 2026-12-25 (docs/DATA-COVERAGE-2026-12-25.md)
+        self.gp = GoPlusClient(self.config, use_cache=use_cache)
+        self.lu = LlamaUnlocksClient(self.config, use_cache=use_cache)
+        self.cm = CoinMetricsClient(self.config, use_cache=use_cache)
+        self.gtp = GrowthepieClient(self.config, use_cache=use_cache)
+        self.dx = DexScreenerClient(self.config, use_cache=use_cache)
         settings = get_settings()
         self._has_santiment_key = bool(settings.santiment_api_key)
         # Unauthenticated GitHub is 60 requests/HOUR: with no token the feed is
@@ -689,6 +771,12 @@ class Collector:
             return []
         markets = {m["id"]: m for m in market_rows}
         san_slugs = self._santiment_slugs(targets) if any(t.santiment_slug for t in targets) else {}
+        # The unlock index (gecko_id/address → schedule file) is built by batch
+        # collects (refresh, reference baskets) and only READ by a live analysis,
+        # which must not wait on ~370 downloads.
+        if len(targets) > 10:
+            self._try("llama_unlocks", "*", lambda: self.lu.index(build=True))
+        window = santiment_window_days(self.config)
 
         records: list[dict[str, Any]] = []
         for target in targets:
@@ -782,13 +870,24 @@ class Collector:
                 price=market.get("current_price"),
             )
 
-            # Holder concentration (Ethplorer) + contract verification (Sourcify),
-            # both Ethereum-only. NOTE: distinct var from DefiLlama holders_rev.
+            plats = dict(target.platforms)
+            native = meta.get("asset_platform_id")
+            gp_pick = pick_platform(plats, native, GOPLUS_CHAINS)
+            # Ethplorer reads Ethereum only. A token native to another chain that
+            # GoPlus can read (a Solana token with a bridged ERC-20) is measured on
+            # its native chain instead: a wrapper's holders are bridges and CEXs.
+            eth_native = not (gp_pick and gp_pick[0] != "ethereum" and native and native != "ethereum")
+            use_ethplorer = bool(target.eth_contract) and eth_native
+
+            # Holder concentration (Ethplorer) + contract verification (Sourcify).
+            # NOTE: distinct var from DefiLlama holders_rev.
             eth_holders = top10 = top10_shares = contract_verified = None
-            if target.eth_contract:
+            top10_source = None
+            if use_ethplorer:
                 eth_holders = self._try("ethplorer", tok, lambda a=target.eth_contract: self.eth.top_token_holders(a, 100))
                 top10 = holder_concentration(eth_holders)
                 top10_shares = top_holder_shares(eth_holders)
+                top10_source = "ethplorer" if top10 is not None else None
             # Sourcify covers many EVM chains; verify the first supported deployment
             # (Ethereum if there is one, else Arbitrum/Base/OP/Polygon/BSC/Avalanche).
             v_chain, v_addr = target.verify_chain_id, target.verify_address
@@ -798,11 +897,102 @@ class Collector:
                 contract_verified = self._try("sourcify", tok,
                                               lambda a=v_addr, c=v_chain: self.sf.is_verified(a, c))
 
+            # GoPlus: holders off Ethereum + contract risk, on the native chain.
+            gp_entry = sec = verified_source = None
+            if gp_pick:
+                gp_chain = GOPLUS_CHAINS[gp_pick[0]]
+                gp_entry = self._try("goplus", tok, lambda c=gp_chain, a=gp_pick[1]: self.gp.token_security(c, a))
+                sec = gp_mod.security_summary(gp_entry, gp_chain)
+                if top10 is None:
+                    gp_shares = gp_mod.top_holder_shares(gp_entry)
+                    if gp_shares:
+                        top10_shares = gp_shares
+                        top10 = sum(gp_shares) / 100.0
+                        top10_source = "goplus"
+                # Source verification: Sourcify's positive stands; otherwise GoPlus'
+                # explicit EVM `is_open_source` answer (it reads explorer
+                # verification, so it can say False where Sourcify only says "not
+                # in our repository").
+                if contract_verified is not True and sec and sec.get("open_source") is not None:
+                    contract_verified = sec["open_source"]
+                    verified_source = "goplus"
+
+            # Unlock schedule (DefiLlama datasets): vesting overhang + the next 30
+            # days of unlocks. Not for monetary coins (mining issuance is not a
+            # vesting lock) or stablecoins (minted against reserves).
+            unlock_key = None
+            overhang_source = "cryptorank" if overhang is not None else None
+            unlocks_on = asset_class not in ("monetary", "stablecoin") and overhang is None
+            if unlocks_on:
+                unlock_key = self._try("llama_unlocks", tok,
+                                       lambda t=tok, a=list(plats.values()): self.lu.find(t, a))
+                schedule = (self._try("llama_unlocks", tok, lambda k=unlock_key: self.lu.schedule(k))
+                            if unlock_key else None)
+                summary = lu_mod.unlock_summary(schedule)
+                if summary:
+                    overhang = lu_mod.overhang_from_summary(summary)
+                    overhang_source = "unlocks"
+                    price = market.get("current_price")
+                    if unlock is None and price is not None:
+                        unlock = {"next_unlock_usd": summary["unlock_next_tokens"] * price}
+                    unlock_inputs = {**summary, "source": "defillama_unlocks", "file": unlock_key,
+                                     "price": price}
+                else:
+                    unlock_key = None if schedule is None else unlock_key
+
+            # Coin Metrics: activity + supply history for native L1/monetary coins.
+            cm_asset = CM_ASSETS.get(tok)
+            cm_rows = (self._try("coinmetrics", tok, lambda a=cm_asset: self.cm.daily_series(a))
+                       if cm_asset else None)
+            inflation = cm_mod.inflation_detail(cm_rows) if cm_rows else None
+
+            # Address growth: Santiment first (the reference baskets were built on
+            # it), then Coin Metrics, then growthepie for L2s. Same reduction.
+            address_growth = santiment.get("address_growth")
+            activity = None
+            if address_growth is None and cm_rows:
+                activity = growth_from_values(cm_mod.activity_values(cm_rows, window), window, "coinmetrics")
+            gtp_key = GTP_CHAINS.get(tok)
+            gtp_vals = None
+            if address_growth is None and activity is None and gtp_key:
+                gtp_vals = self._try("growthepie", tok, lambda k=gtp_key: self.gtp.daa_series(k))
+                if gtp_vals:
+                    activity = growth_from_values(gtp_vals, window, "growthepie")
+            if activity:
+                address_growth = activity["growth"]
+
+            # DEX liquidity (DexScreener), memecoins and DeFi tokens only.
+            dx_pick = pick_platform(plats, native, DEX_CHAINS) if asset_class in ("meme", "defi", "general") else None
+            liq = None
+            if dx_pick:
+                pairs = self._try("dexscreener", tok,
+                                  lambda c=DEX_CHAINS[dx_pick[0]], a=dx_pick[1]: self.dx.pairs(c, a))
+                liq = dex_mod.liquidity_detail(pairs or [], dx_pick[1])
+            mc = market.get("market_cap")
+            dex_liquidity = (liq["liquidity_usd"] / mc) if (liq and mc) else None
+
+            feature_sources = {}
+            if top10_source:
+                feature_sources["top10_concentration"] = top10_source
+            if address_growth is not None:
+                feature_sources["address_growth"] = "santiment" if activity is None else activity["source"]
+            if verified_source:
+                feature_sources["contract_verified"] = verified_source
+            if overhang_source:
+                feature_sources["unlock_overhang"] = feature_sources["unlock_pct_of_volume"] = overhang_source
+            extra_inputs = {
+                "feature_sources": feature_sources,
+                "activity": activity,              # non-Santiment address-growth working
+                "inflation": inflation,            # {supply_now, supply_then, days, rate}
+                "dex_liquidity": liq,              # {liquidity_usd, pools}
+                "security": sec,                   # GoPlus facts (gate evidence)
+            }
+
             record = build_record(
                 tok, market,
                 fees=fees, revenue=revenue, holders_revenue=holders_rev, tvl=tvl,
                 last_push_iso=last_push, unlock=unlock,
-                address_growth=santiment.get("address_growth"),
+                address_growth=address_growth,
                 dev_commit_trend=santiment.get("dev_commit_trend"),
                 dev_activity=santiment.get("dev_activity"),
                 dev_activity_events=santiment.get("dev_activity_events"),
@@ -819,6 +1009,12 @@ class Collector:
                 sentiment_votes_up_pct=sentiment_pct,
                 unlock_inputs=unlock_inputs,
                 github_account=gh_account,
+                inflation_rate=(inflation or {}).get("rate"),
+                dex_liquidity=dex_liquidity,
+                honeypot=gp_mod.is_honeypot(sec),
+                supply_control=gp_mod.supply_control(sec),
+                holder_count=(sec or {}).get("holder_count"),
+                extra_inputs=extra_inputs,
             )
             record["_group"] = target.category  # peer group for category-relative scoring
             record["_class"] = asset_class       # asset-class-aware scoring profile
@@ -827,14 +1023,26 @@ class Collector:
             record["_sources"] = source_links(
                 tok, defillama_slug=target.defillama_slug, chain_name=target.chain_name,
                 santiment_slug=san_slug, github_account=gh_account or (gh_accounts[0] if gh_accounts else None),
-                eth_contract=target.eth_contract, verify_address=v_addr,
+                eth_contract=target.eth_contract if use_ethplorer else None, verify_address=v_addr,
                 cryptorank_key=target.cryptorank_key if cr_on else None,
+                goplus=(GOPLUS_CHAINS[gp_pick[0]], gp_pick[1]) if gp_pick else None,
+                unlocks_key=unlock_key, coinmetrics_asset=cm_asset,
+                growthepie_key=gtp_key,
+                dexscreener=(DEX_CHAINS[dx_pick[0]], dx_pick[1]) if dx_pick else None,
             )
             record["_feeds"] = {
                 "coingecko": "ok",
                 "defillama": _feed_status(bool(target.defillama_slug or target.chain_name), fees or tvl, self._errored(tok, "defillama")),
                 "cryptorank": _feed_status(cr_on, overhang, self._errored(tok, "cryptorank")),
-                "ethplorer": _feed_status(bool(target.eth_contract), eth_holders, self._errored(tok, "ethplorer")),
+                "ethplorer": _feed_status(use_ethplorer, eth_holders, self._errored(tok, "ethplorer")),
+                "goplus": _feed_status(bool(gp_pick), gp_entry, self._errored(tok, "goplus")),
+                "unlocks": _feed_status(unlocks_on, unlock_inputs if unlock_key else None,
+                                        self._errored(tok, "llama_unlocks")),
+                "coinmetrics": _feed_status(bool(cm_asset), cm_rows, self._errored(tok, "coinmetrics")),
+                "growthepie": _feed_status(bool(gtp_key) and santiment.get("address_growth") is None
+                                           and not (activity and activity["source"] == "coinmetrics"),
+                                           gtp_vals, self._errored(tok, "growthepie")),
+                "dexscreener": _feed_status(bool(dx_pick), liq, self._errored(tok, "dexscreener")),
                 "sourcify": _feed_status(bool(v_addr), contract_verified, self._errored(tok, "sourcify")),
                 "santiment": _feed_status(bool(san_slug), santiment.get("address_growth"), self._errored(tok, "santiment")),
                 "github": _feed_status(gh_on, last_push, self._errored(tok, "github")),
@@ -843,7 +1051,8 @@ class Collector:
         return records
 
     def close(self) -> None:
-        for client in (self.cg, self.dl, self.gh, self.san, self.cr, self.eth, self.sf):
+        for client in (self.cg, self.dl, self.gh, self.san, self.cr, self.eth, self.sf,
+                       self.gp, self.lu, self.cm, self.gtp, self.dx):
             client.close()
 
     def __enter__(self) -> Collector:

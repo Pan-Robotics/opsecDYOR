@@ -12,14 +12,17 @@ from collections import Counter, defaultdict
 from dyor.store import db
 from dyor.classes import class_profile
 
+# Primary feed per feature; a per-token override sits in _inputs.feature_sources.
 SOURCE = {
     "price_to_fees": "defillama", "price_to_sales": "defillama", "mc_tvl": "defillama",
     "real_yield": "defillama", "value_accrual": "defillama",
     "fdv_mcap_ratio": "coingecko", "float_ratio": "coingecko", "social_sentiment": "coingecko",
-    "unlock_overhang": "cryptorank", "unlock_pct_of_volume": "cryptorank",
+    "unlock_overhang": "unlocks", "unlock_pct_of_volume": "unlocks",
+    "watchlist_users": "coingecko", "watchlist_growth": "coingecko", "dev_activity": "santiment",
+    "dex_liquidity": "dexscreener", "inflation_rate": "coinmetrics",
     "top10_concentration": "ethplorer",
     "address_growth": "santiment", "dev_commit_trend": "santiment", "social_trend": "santiment",
-    "inflation_rate": None, "reserve_trend": None,   # nothing computes these
+    "reserve_trend": None,   # nothing computes this
 }
 
 con = db.connect(read_only=True)

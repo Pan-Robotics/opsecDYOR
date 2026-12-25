@@ -51,6 +51,19 @@ ingestion:
       # 28-day window it replaced (9-day means) moved scores on month-scale
       # noise (2026-09-27). Anonymous access serves ≥ 400 days; same call count.
       window_days: 90
+    # Keyless secondary feeds (2026-12-25): they fill features the primary
+    # feeds leave empty off Ethereum and for native L1 coins.
+    goplus:
+      rate_limit_per_min: 12          # token security + top holders, EVM chains + Solana
+                                      # (throttles as HTTP 200 code 4029 above this)
+    llama_unlocks:
+      rate_limit_per_min: 120         # DefiLlama emissions datasets bucket (static files)
+    coinmetrics:
+      rate_limit_per_min: 30          # community API: active addresses + supply, native coins
+    growthepie:
+      rate_limit_per_min: 20          # one fundamentals file, cached a day
+    dexscreener:
+      rate_limit_per_min: 120         # DEX pools per token (documented 300/min)
 
 # ---------------------------------------------------------------------------
 # Store — persisted collection runs
@@ -99,6 +112,12 @@ gating:
     no_audit:              { action: "cap", cap: 0.50 }
     extreme_fdv_mcap:      { action: "cap", cap: 0.40, threshold: 10.0 }   # FDV/MCAP > 10
     dead_token:            { action: "zero" }
+    # GoPlus contract simulation: cannot sell, or a sell tax over 50%.
+    honeypot:              { action: "zero" }
+    # Someone can still mint or freeze (Solana mint/freeze authority; EVM owner
+    # mint, hidden owner, reclaimable ownership). Normal for a protocol token
+    # with a governance-controlled supply; a red flag for a memecoin.
+    supply_control:        { action: "cap", cap: 0.40, classes: ["meme"] }
   # dead-token criteria (any one trips it)
   # `no_commits_days` is judged on GitHub's most recent push across EVERY account
   # the collector can find for the token (DefiLlama's list, all CoinGecko repo

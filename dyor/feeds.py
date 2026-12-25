@@ -23,9 +23,18 @@ FEED_FIELDS: dict[str, list[str]] = {
     "github": ["days_since_last_commit"],
     "ethplorer": ["top10_concentration"],
     "sourcify": ["contract_verified"],
+    # DefiLlama's unlock datasets (free) lead; CryptoRank's v0 went behind
+    # Cloudflare and stays off unless a key is set.
+    "unlocks": ["unlock_overhang", "unlock_pct_of_volume"],
     "cryptorank": ["unlock_overhang", "unlock_pct_of_volume", "num_vc_backers", "had_public_sale"],
     "coingecko": ["fdv_mcap_ratio", "float_ratio", "social_sentiment", "watchlist_users",
-                  "daily_volume_usd", "drawdown_from_ath_pct"],
+                  "daily_volume_usd", "drawdown_from_ath_pct", "watchlist_growth"],
+    # Secondary feeds: they fill a feature only where the primary one above has
+    # nothing for the token (a Solana token's holders, an L1's address growth).
+    "goplus": ["top10_concentration", "contract_verified", "honeypot", "supply_control", "holder_count"],
+    "coinmetrics": ["inflation_rate", "address_growth"],
+    "growthepie": ["address_growth"],
+    "dexscreener": ["dex_liquidity"],
 }
 
 # feed → the `_inputs` entries (the ledger's raw figures) it produces.
@@ -35,12 +44,30 @@ FEED_INPUT_KEYS: dict[str, list[str]] = {
     "github": ["last_push", "github_account"],
     "ethplorer": ["top10_shares_pct"],
     "cryptorank": ["unlock"],
+    "goplus": ["security", "top10_shares_pct"],
+    "unlocks": ["unlock"],
+    "coinmetrics": ["inflation", "activity"],
+    "growthepie": ["activity"],
+    "dexscreener": ["dex_liquidity"],
 }
 
-# scored feature → feed (derived, so the two tables cannot drift apart).
-FEATURE_SOURCE: dict[str, str] = {
-    f: feed for feed, fields in FEED_FIELDS.items() for f in fields if f in FEATURE_DIRECTION
-}
+# scored feature → its PRIMARY feed: the first one listed (derived, so the two
+# tables cannot drift apart). Which feed actually supplied a value for a given
+# token is in `_inputs.feature_sources`.
+FEATURE_SOURCE: dict[str, str] = {}
+for _feed, _fields in FEED_FIELDS.items():
+    for _f in _fields:
+        if _f in FEATURE_DIRECTION:
+            FEATURE_SOURCE.setdefault(_f, _feed)
+
+
+def feature_feed(record: dict[str, Any], feature: str) -> str | None:
+    """The feed that supplied `feature` for this record: the per-token source when
+    the collector recorded one (GoPlus for a Solana token's holders), else the
+    feature's primary feed."""
+    srcs = (record.get("_inputs") or {}).get("feature_sources") or {}
+    return srcs.get(feature) or FEATURE_SOURCE.get(feature)
+
 
 FEED_STATES = ("ok", "empty", "error", "off", "stale")
 

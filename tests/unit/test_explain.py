@@ -117,7 +117,7 @@ def test_missing_features_say_why(scored, sample_config):
     recs, results = scored
     ex = explain(recs[0], results["a"], sample_config)
     rows = {f["feature"]: f for f in ex["features"]}
-    assert rows["unlock_overhang"]["status"] == "missing" and "CryptoRank Pro" in rows["unlock_overhang"]["missing_reason"]
+    assert rows["unlock_overhang"]["status"] == "missing" and "DefiLlama's unlocks dataset" in rows["unlock_overhang"]["missing_reason"]
     assert "DYOR_SANTIMENT_API_KEY" in rows["social_trend"]["missing_reason"]
     assert rows["unlock_overhang"]["inputs"] == [] and rows["unlock_overhang"]["percentile"] is None
     # feed statuses drive the reason when nothing is gated

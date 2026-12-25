@@ -55,12 +55,21 @@ def eth_contracts_from_coins_list(coins_list: Iterable[dict[str, Any]]) -> dict[
     return out
 
 
+def norm_address(addr: str) -> str:
+    """Hex (EVM) addresses lowercased; anything else kept as written. Solana
+    mints, Tron and Sui addresses are case-sensitive: a lowercased Solana mint
+    is a different (non-existent) account, and GoPlus answers it with nothing
+    (bonk lost its holder data to this in the 2026-12-25 dry run)."""
+    a = addr.strip()
+    return a.lower() if a[:2].lower() == "0x" else a
+
+
 def platforms_from_coins_list(coins_list: Iterable[dict[str, Any]]) -> dict[str, dict[str, str]]:
-    """{gecko_id: {platform: lowercased contract}} — every chain, for Sourcify
-    and Santiment contract matching."""
+    """{gecko_id: {platform: contract}} — every chain (EVM addresses lowercased,
+    others in their own case: see norm_address)."""
     out: dict[str, dict[str, str]] = {}
     for coin in coins_list:
-        plats = {k: v.strip().lower() for k, v in (coin.get("platforms") or {}).items() if k and v}
+        plats = {k: norm_address(v) for k, v in (coin.get("platforms") or {}).items() if k and v and v.strip()}
         if coin.get("id") and plats:
             out[coin["id"]] = plats
     return out
@@ -219,6 +228,7 @@ def make_target(
         verify_address=verify[1] if verify else None,
         audits=(str(info["audits"]) if audit_row and info.get("audits") is not None else None),
         has_audit_links=bool(info.get("audit_links")) if audit_row else False,
+        platforms=tuple(sorted(plats.items())),
     )
 
 

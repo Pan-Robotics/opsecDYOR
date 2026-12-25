@@ -26,15 +26,17 @@ from typing import Any
 from dyor.app.copy import DOMAIN_META, FEATURE_META
 from dyor.classes import class_profile
 from dyor.config import load_config
-from dyor.feeds import FEATURE_SOURCE  # feature → feed, derived from FEED_FIELDS
+from dyor.feeds import FEATURE_SOURCE, feature_feed  # feature → feed, derived from FEED_FIELDS
 from dyor.scoring.composite import ScoreResult, display
 from dyor.scoring.gate import OPEN_DATA_ACTIVE
 
 # Features that need a keyed / paid source even when the feed itself is on.
 FEATURE_GATED: dict[str, str] = {
     "social_trend": "Santiment social volume needs DYOR_SANTIMENT_API_KEY",
-    "unlock_overhang": "vesting data needs a CryptoRank Pro plan",
-    "unlock_pct_of_volume": "next-unlock value needs CryptoRank Pro or DefiLlama Pro",
+    "unlock_overhang": "no vesting schedule on DefiLlama's unlocks dataset for this token",
+    "unlock_pct_of_volume": "no vesting schedule on DefiLlama's unlocks dataset for this token",
+    "watchlist_growth": "needs a stored run about four weeks old to compare against",
+    "inflation_rate": "supply history comes from Coin Metrics, which covers a fixed list of native coins",
 }
 
 # The feature's own unit: x = multiple, ratio = 0–1 fraction (rendered as %), count.
@@ -45,6 +47,7 @@ FEATURE_UNIT: dict[str, str] = {
     "unlock_overhang": "ratio", "top10_concentration": "ratio", "social_sentiment": "ratio",
     "address_growth": "ratio", "dev_commit_trend": "ratio", "social_trend": "ratio",
     "watchlist_users": "count", "dev_activity": "per_day",
+    "inflation_rate": "ratio", "dex_liquidity": "ratio", "watchlist_growth": "ratio",
 }
 
 
@@ -69,15 +72,16 @@ def _annualized_inputs(name: str, label: str, d: dict | None) -> tuple[list[dict
     return inputs, f"({{{total_key}}} × 365 ÷ {{{days_key}}})"
 
 
-def _growth_inputs(name: str, label: str, d: dict | None, window_days: int | None) -> tuple[list[dict], str | None]:
-    """Inputs + formula for a Santiment series growth (onchain.series_growth_detail)."""
+def _growth_inputs(name: str, label: str, d: dict | None, window_days: int | None,
+                   source: str = "santiment") -> tuple[list[dict], str | None]:
+    """Inputs + formula for a series growth (onchain.series_growth_detail)."""
     if not d:
         return [], None
     k = d["k"]
     inputs = [
-        _inp(f"{name}_early", f"{label}, first {k}-day mean", d["early_mean"], "count", "santiment"),
-        _inp(f"{name}_late", f"{label}, last {k}-day mean", d["late_mean"], "count", "santiment"),
-        _inp(f"{name}_window", "window", window_days, "days", "santiment"),
+        _inp(f"{name}_early", f"{label}, first {k}-day mean", d["early_mean"], "count", source),
+        _inp(f"{name}_late", f"{label}, last {k}-day mean", d["late_mean"], "count", source),
+        _inp(f"{name}_window", "window", window_days, "days", source),
     ]
     return inputs, f"({{{name}_late}} − {{{name}_early}}) ÷ {{{name}_early}}"
 
@@ -126,6 +130,10 @@ def feature_working(feature: str, inputs: dict[str, Any] | None) -> tuple[list[d
                 "{va_holders} ÷ {va_revenue}")
     if feature == "unlock_overhang":
         u = i.get("unlock") or {}
+        if u.get("source") == "defillama_unlocks":
+            return ([_inp("locked", "Still-vesting supply", u.get("locked"), "count", "unlocks"),
+                     _inp("max_supply", "Max supply", u.get("max_supply"), "count", "unlocks")],
+                    "{locked} ÷ {max_supply}")
         if u.get("has_vesting") is None:
             return [], None
         ins = [_inp("available_supply", "Available supply", u.get("available_supply"), "count", "cryptorank"),
@@ -136,6 +144,12 @@ def feature_working(feature: str, inputs: dict[str, Any] | None) -> tuple[list[d
         u = i.get("unlock") or {}
         if u.get("next_unlock_usd") is None:
             return [], None
+        if u.get("source") == "defillama_unlocks":
+            return ([_inp("unlock_tokens", f"Tokens unlocking, next {u.get('horizon_days', 30)} days",
+                          u.get("unlock_next_tokens"), "count", "unlocks"),
+                     _inp("price", "Price", u.get("price"), "usd", "coingecko"),
+                     _inp("volume_24h", "24h volume", i.get("volume_24h"), "usd", "coingecko")],
+                    "{unlock_tokens} × {price} ÷ {volume_24h}")
         return ([_inp("next_unlock_usd", "Next unlock", u.get("next_unlock_usd"), "usd", "cryptorank"),
                  _inp("volume_24h", "24h volume", i.get("volume_24h"), "usd", "coingecko")],
                 "{next_unlock_usd} ÷ {volume_24h}")
@@ -143,10 +157,36 @@ def feature_working(feature: str, inputs: dict[str, Any] | None) -> tuple[list[d
         shares = i.get("top10_shares_pct")
         if not shares:
             return [], None
-        return [_inp("top10_shares", "Top-10 holder shares", shares, "pct_list", "ethplorer")], "Σ {top10_shares}"
+        src = (i.get("feature_sources") or {}).get("top10_concentration", "ethplorer")
+        return [_inp("top10_shares", "Top-10 holder shares", shares, "pct_list", src)], "Σ {top10_shares}"
+    if feature == "inflation_rate":
+        d = i.get("inflation") or {}
+        if not d.get("supply_then"):
+            return [], None
+        return ([_inp("supply_now", "Supply now", d.get("supply_now"), "count", "coinmetrics"),
+                 _inp("supply_then", f"Supply {d.get('days')} days ago", d.get("supply_then"), "count", "coinmetrics"),
+                 _inp("supply_days", "span", d.get("days"), "days", "coinmetrics")],
+                "({supply_now} ÷ {supply_then}) ^ (365 ÷ {supply_days}) − 1")
+    if feature == "dex_liquidity":
+        d = i.get("dex_liquidity") or {}
+        if d.get("liquidity_usd") is None:
+            return [], None
+        return ([_inp("dex_liq", f"DEX liquidity ({d.get('pools')} pools)", d.get("liquidity_usd"), "usd", "dexscreener"),
+                 mc], "{dex_liq} ÷ {market_cap}")
+    if feature == "watchlist_growth":
+        d = i.get("watchlist_trend") or {}
+        if not d.get("baseline"):
+            return [], None
+        return ([_inp("watch_now", "CoinGecko watchlists now", d.get("current"), "count", "coingecko"),
+                 _inp("watch_then", f"Watchlists {d.get('days')} days ago", d.get("baseline"), "count", "coingecko")],
+                "{watch_now} ÷ {watch_then} − 1")
 
     san = i.get("santiment") or {}
     if feature == "address_growth":
+        act = i.get("activity") or {}
+        src = (i.get("feature_sources") or {}).get("address_growth")
+        if act and src and src != "santiment":
+            return _growth_inputs("daa", "Daily active addresses", act, act.get("window_days"), src)
         return _growth_inputs("daa", "Daily active addresses", san.get("daily_active_addresses"), san.get("window_days"))
     if feature == "dev_commit_trend":
         return _growth_inputs("dev", "Dev-activity events", san.get("dev_activity"), san.get("window_days"))
@@ -168,9 +208,9 @@ def feature_working(feature: str, inputs: dict[str, Any] | None) -> tuple[list[d
     return [], None
 
 
-def missing_reason(feature: str, value: Any, feeds: dict[str, str] | None) -> str:
+def missing_reason(feature: str, value: Any, feeds: dict[str, str] | None, src: str | None = None) -> str:
     """Why a feature has no percentile — the feed, a keyed source, or the math."""
-    src = FEATURE_SOURCE.get(feature)
+    src = src or FEATURE_SOURCE.get(feature)
     status = (feeds or {}).get(src) if src else None
     gated = FEATURE_GATED.get(feature)
     if value is not None:
@@ -235,7 +275,7 @@ def explain(record: dict | None, result: ScoreResult | None, config: dict | None
             pct = result.feature_scores.get(f)
             scored = not _nan(pct)
             share = (wd / total_w / n_scored) if (scored and total_w and n_scored) else None
-            src = FEATURE_SOURCE.get(f)
+            src = feature_feed(rec, f)
             features.append({
                 "feature": f, "label": label, "meaning": meaning, "domain": d,
                 "direction": "higher is better" if higher else "lower is better",
@@ -247,7 +287,7 @@ def explain(record: dict | None, result: ScoreResult | None, config: dict | None
                 "weight": None if share is None else round(share * 100, 2),        # % of the composite
                 "contribution": display(share * pct) if share is not None else None,  # points of the raw score
                 "status": "scored" if scored else "missing",
-                "missing_reason": None if scored else missing_reason(f, None if _nan(value) else value, feeds),
+                "missing_reason": None if scored else missing_reason(f, None if _nan(value) else value, feeds, src),
             })
 
     # --- gate ----------------------------------------------------------------
@@ -260,7 +300,12 @@ def explain(record: dict | None, result: ScoreResult | None, config: dict | None
         return {"label": label, "value": None if _nan(value) else value, "unit": unit, "threshold": threshold}
 
     evidence: dict[str, list[dict[str, Any]]] = {
-        "unverified_contract": [ev("Contract verified (Sourcify)", rec.get("contract_verified"), "bool", "trips when False")],
+        "unverified_contract": [ev("Contract source verified (Sourcify, else GoPlus)", rec.get("contract_verified"),
+                                   "bool", "trips when False")],
+        "honeypot": [ev("Honeypot (GoPlus sell simulation, or sell tax > 50%)", rec.get("honeypot"),
+                        "bool", "trips when True")],
+        "supply_control": [ev("Mint / freeze authority live (GoPlus)", rec.get("supply_control"), "bool",
+                              "trips when True for " + ", ".join(rules.get("supply_control", {}).get("classes") or ["any class"]))],
         "anonymous_team": [ev("Team anonymous", rec.get("team_anonymous"), "bool", "trips when True")],
         "no_audit": [ev("Audit on record (DefiLlama)", rec.get("audited"), "bool", "trips when False")],
         "extreme_fdv_mcap": [ev("FDV / MCAP", rec.get("fdv_mcap_ratio"), "x",

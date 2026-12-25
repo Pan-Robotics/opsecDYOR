@@ -69,18 +69,18 @@ def test_monetary_profile_excludes_fundamental():
 def test_monetary_token_not_penalized_for_missing_revenue():
     # A monetary asset with NO P/F should not have a 'fundamental' domain at all,
     # so missing revenue can't drag it down — it's scored on scarcity/onchain.
-    # (inflation_rate / reserve_trend have no data source and are no longer in
-    # the spec; watchlist_users is.)
+    # (reserve_trend has no data source; inflation_rate (Coin Metrics) and
+    # watchlist_growth (store history) are spec'd and present here.)
     btc = {"token": "btc", "_class": "monetary",
            "float_ratio": 0.95, "fdv_mcap_ratio": 1.05,
            "unlock_overhang": 0.0, "top10_concentration": 0.10, "address_growth": 0.2,
            "social_trend": 0.3, "social_sentiment": 0.9, "watchlist_users": 2_000_000,
-           "dev_activity": 0.4}
+           "dev_activity": 0.4, "inflation_rate": 0.008, "watchlist_growth": 0.05}
     peer = {"token": "ltc", "_class": "monetary",
             "float_ratio": 0.80, "fdv_mcap_ratio": 1.2,
             "unlock_overhang": 0.1, "top10_concentration": 0.30, "address_growth": -0.1,
             "social_trend": -0.2, "social_sentiment": 0.5, "watchlist_users": 300_000,
-            "dev_activity": 0.1}
+            "dev_activity": 0.1, "inflation_rate": 0.02, "watchlist_growth": -0.02}
     res = {r.token: r for r in score_universe([btc, peer])}
     assert "fundamental" not in res["btc"].domain_scores
     # btc dominates its monetary peer on scarcity + adoption
@@ -157,5 +157,7 @@ def test_specs_only_list_features_some_source_can_produce():
 
     for cls, spec in FEATURE_SPECS.items():
         feats = {f for fs in spec.values() for f, _ in fs}
-        assert "inflation_rate" not in feats and "reserve_trend" not in feats, cls
+        assert "reserve_trend" not in feats, cls
+        # inflation_rate needs supply history: Coin Metrics' native coins only
+        assert ("inflation_rate" in feats) == (cls in ("l1", "monetary")), cls
         assert "watchlist_users" in feats, cls

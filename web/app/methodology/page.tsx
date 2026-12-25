@@ -24,9 +24,9 @@ const FAQ = [
   { q: "Why isn't Bitcoin judged on revenue like a DeFi protocol?",
     a: "Tokens are classified first (DeFi protocol, L1 / platform, monetary, memecoin, stablecoin) and each class scores only the dimensions that matter for it. A monetary asset has no fundamentals domain, so missing protocol revenue cannot hurt it; a DeFi app with no measurable fees, revenue or TVL has its fundamentals domain floored instead of skipped." },
   { q: "What are the gates?",
-    a: "Hard disqualifiers checked after the composite: extreme FDV/MCAP (above 10x) caps the score at 40; no audit on record at DefiLlama caps a DeFi protocol at 50; a dead token (no push in 180 days on any GitHub account found for it with no Santiment developer activity to contradict it, or near-zero daily volume) zeroes the score. Missing data never trips a gate." },
+    a: "Hard disqualifiers checked after the composite: extreme FDV/MCAP (above 10x) caps the score at 40; no audit on record at DefiLlama caps a DeFi protocol at 50; a dead token (no push in 180 days on any GitHub account found for it with no Santiment developer activity to contradict it, or near-zero daily volume) zeroes the score. An unverified contract source or a honeypot (GoPlus sell simulation, or a sell tax above 50%) zeroes it; a memecoin whose mint or freeze authority is still live is capped at 40. Missing data never trips a gate." },
   { q: "Where does the data come from?",
-    a: "Free, open sources only: CoinGecko (market data, supply, community votes, watchlists), DefiLlama (fees, revenue, holders revenue, TVL, audits; parent protocols aggregate their versions), Santiment (daily active addresses and developer activity over a 90-day window), GitHub (most recent push), Ethplorer (top-10 holder shares), Sourcify (contract verification). Every token page lists each source's status and links to its page." },
+    a: "Free, open sources only: CoinGecko (market data, supply, community votes, watchlists), DefiLlama (fees, revenue, holders revenue, TVL, audits; parent protocols aggregate their versions), Santiment (daily active addresses and developer activity over a 90-day window), GitHub (most recent push), Ethplorer (top-10 holder shares on Ethereum), GoPlus (holder shares on Solana and other EVM chains, contract verification, honeypot and mint/freeze checks), Sourcify (contract verification), DefiLlama unlock datasets (vesting overhang and the next 30 days of unlocks), Coin Metrics (active addresses and supply inflation for native L1 and monetary coins), growthepie (active addresses for L2s), DexScreener (DEX liquidity), and the store itself (CoinGecko watchlist trend over four weeks). Every token page lists each source's status and links to its page." },
   { q: "Why do scores move between weeks?",
     a: "Because the token's own data moved: a changed TVL, fee run-rate, usage trend or supply figure. The reference baskets that scores are ranked against change only when they are deliberately rebuilt, percentiles are interpolated and treat near-identical values as ties, and a source that fails on a given run has its last stored values carried forward and labelled stale, so outages and provider rounding do not move a score." },
 ];
@@ -139,7 +139,7 @@ export default async function MethodologyPage() {
                 </div>
               ))}
               <p className="pt-1 text-xs text-muted">
-                Gates marked inactive are wired but cannot fire on free data: contract verification is True-or-unknown (Sourcify can&apos;t prove a negative), and team-anonymity facts have no keyless source.
+                Gates marked inactive are wired but cannot fire on free data: team-anonymity facts have no keyless source.
               </p>
             </div>
           </section>

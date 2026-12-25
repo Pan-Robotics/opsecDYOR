@@ -37,7 +37,7 @@ def test_coin_meta_extracts_tvl_watchlist_and_repos(sample_config, monkeypatch):
     assert seen["params"]["developer_data"] == "false"      # null on the free tier — don't ask
     assert m == {"sentiment": 88.0, "categories": ["Lending"], "tvl_usd": 19307015816,
                  "watchlist_users": 252954, "max_supply_infinite": False,
-                 "github_repos": ["https://github.com/aave/aave-protocol"]}
+                 "github_repos": ["https://github.com/aave/aave-protocol"], "asset_platform_id": None}
 
 
 def test_github_org_from_repos():

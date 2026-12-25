@@ -17,9 +17,10 @@ FEATURE_META: dict[str, tuple[str, str, str]] = {
     # tokenomics
     "fdv_mcap_ratio": ("FDV / MCAP", "Fully diluted value divided by circulating value. High means a large dilution overhang.", "lower"),
     "unlock_overhang": ("Unlock overhang", "Share of max supply still locked behind vesting, which is future sell pressure.", "lower"),
-    "unlock_pct_of_volume": ("Unlock / volume", "Dollar value of the next unlock divided by daily volume. Can the market absorb it?", "lower"),
+    "unlock_pct_of_volume": ("Unlock / volume", "Dollar value of the next 30 days of unlocks divided by daily volume. Can the market absorb it?", "lower"),
     "float_ratio": ("Float", "Circulating supply divided by total supply. Low float plus high FDV is the classic trap.", "higher"),
-    "inflation_rate": ("Inflation", "Annual new supply divided by circulating supply.", "lower"),
+    "inflation_rate": ("Inflation", "Annualised growth of the circulating supply over the last year (Coin Metrics).", "lower"),
+    "dex_liquidity": ("DEX liquidity", "Liquidity in the token's DEX pools divided by market cap: how much can be sold on-chain without a collapse.", "higher"),
     "value_accrual": ("Token sink", "Share of revenue routed back to holders (buyback / burn / staking).", "higher"),
     # on-chain
     "top10_concentration": ("Top-10 holders", "Supply held by the 10 largest wallets. High = whale / dump risk.", "lower"),
@@ -29,6 +30,7 @@ FEATURE_META: dict[str, tuple[str, str, str]] = {
     "social_trend": ("Social trend", "Trend in social volume and mentions (Santiment).", "higher"),
     "social_sentiment": ("Sentiment", "CoinGecko community up-vote share (keyless, coarse).", "higher"),
     "watchlist_users": ("Watchlists", "How many CoinGecko users track the token: a broad, free attention and adoption signal.", "higher"),
+    "watchlist_growth": ("Watchlist trend", "Change in CoinGecko watchlists over about four weeks: is attention growing or fading?", "higher"),
     # dev
     "dev_activity": ("Dev activity", "Average developer-activity events per day over a 90-day window, ranked against class peers. A sustained level: a busy or quiet month on its own is not a signal.", "higher"),
     "dev_commit_trend": ("Dev-activity trend", "Change in developer activity across the window (informational, not scored).", "higher"),

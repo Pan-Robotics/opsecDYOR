@@ -33,6 +33,13 @@ FEATURE_DIRECTION: dict[str, bool] = {
     # trend is still collected (informational); the dead_token gate covers "no
     # activity at all" on a 180-day horizon.
     "dev_activity": True,
+    # Added 2026-12-25 with the open-data sources pass (see docs/DATA-COVERAGE-2026-12-25.md):
+    # change in CoinGecko watchlist users over ~28 days, from DYOR's own stored
+    # weekly runs: rising attention without needing a keyed social feed.
+    "watchlist_growth": True,
+    # USD liquidity in the token's DEX pools ÷ market cap (DexScreener): how much
+    # of the token could actually be exited on-chain. Memecoins and DeFi only.
+    "dex_liquidity": True,
 }
 
 
@@ -44,16 +51,16 @@ def _spec(**domains: list[str]) -> dict[str, list[tuple[str, bool]]]:
 # Per-class feature specs (which features are even *considered* for the class).
 FEATURE_SPECS: dict[str, dict[str, list[tuple[str, bool]]]] = {
     # Cash-flow protocols — the original model.
-    # NOTE: a spec lists only features SOME source can produce. `inflation_rate`
-    # and `reserve_trend` were listed with no source at all — 106 permanently
-    # empty slots in a 117-token run, deflating every coverage figure — so they
-    # are out until a source exists (they stay in FEATURE_DIRECTION for that day).
+    # NOTE: a spec lists only features SOME source can produce. `reserve_trend`
+    # has no free source and stays out (kept in FEATURE_DIRECTION for that day).
+    # `inflation_rate` came back on 2026-12-25 for L1 and monetary coins, from
+    # Coin Metrics' supply history; DeFi tokens' issuance is in the unlock data.
     "defi": _spec(
         fundamental=["price_to_fees", "price_to_sales", "mc_tvl", "real_yield"],
         tokenomics=["fdv_mcap_ratio", "unlock_overhang", "unlock_pct_of_volume",
                     "float_ratio", "value_accrual"],
-        onchain=["top10_concentration", "address_growth"],
-        social=["social_trend", "social_sentiment", "watchlist_users"],
+        onchain=["top10_concentration", "address_growth", "dex_liquidity"],
+        social=["social_trend", "social_sentiment", "watchlist_users", "watchlist_growth"],
         dev=["dev_activity"],
     ),
     # Smart-contract platforms — ecosystem TVL + adoption + dev heavy; fees apply
@@ -61,24 +68,25 @@ FEATURE_SPECS: dict[str, dict[str, list[tuple[str, bool]]]] = {
     # CHAIN-level fees/revenue/TVL when the token has no protocol slug.
     "l1": _spec(
         fundamental=["mc_tvl", "price_to_fees", "price_to_sales", "real_yield"],
-        tokenomics=["fdv_mcap_ratio", "unlock_overhang", "float_ratio", "value_accrual"],
+        tokenomics=["fdv_mcap_ratio", "unlock_overhang", "float_ratio", "value_accrual",
+                    "inflation_rate"],
         onchain=["top10_concentration", "address_growth"],
-        social=["social_trend", "social_sentiment", "watchlist_users"],
+        social=["social_trend", "social_sentiment", "watchlist_users", "watchlist_growth"],
         dev=["dev_activity"],
     ),
     # Monetary / store-of-value — NO protocol cash flow. Scarcity + decentralized
     # accumulation + adoption.
     "monetary": _spec(
-        tokenomics=["float_ratio", "fdv_mcap_ratio", "unlock_overhang"],
+        tokenomics=["float_ratio", "fdv_mcap_ratio", "unlock_overhang", "inflation_rate"],
         onchain=["top10_concentration", "address_growth"],
-        social=["social_trend", "social_sentiment", "watchlist_users"],
+        social=["social_trend", "social_sentiment", "watchlist_users", "watchlist_growth"],
         dev=["dev_activity"],
     ),
     # Memecoins — distribution + liquidity + attention; no fundamentals, no dev.
     "meme": _spec(
         tokenomics=["float_ratio", "unlock_overhang"],
-        onchain=["top10_concentration", "address_growth"],
-        social=["social_trend", "social_sentiment", "watchlist_users"],
+        onchain=["top10_concentration", "address_growth", "dex_liquidity"],
+        social=["social_trend", "social_sentiment", "watchlist_users", "watchlist_growth"],
     ),
     # Stablecoins — not an appreciation play; scored for adoption + distribution.
     "stablecoin": _spec(

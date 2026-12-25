@@ -293,6 +293,19 @@ uses Ethplorer `freekey`. **Coverage gaps are honest `n/a`, never fabricated zer
 
 ---
 
+### Update 2026-12-25: keyless coverage pass
+See `docs/DATA-COVERAGE-2026-12-25.md`. GoPlus, the DefiLlama unlock datasets,
+Coin Metrics, growthepie, DexScreener and the store's own watchlist history take
+feature slots present from 55% to 74%. This supersedes parts of the table and
+limits above. Precise `unlock_pct_of_volume` (next 30 days of vesting) and
+unlock overhang now come from the free datasets bucket. Holders off Ethereum
+(Solana, other EVM chains) come from GoPlus. `inflation_rate` is back for L1
+and monetary coins via Coin Metrics. `unverified_contract` can fire (GoPlus
+reads explorer verification). New gates: `honeypot` (zero) and
+`supply_control` (memecoins capped at 40).
+
+---
+
 ## 8. Go-to-market
 
 Phase 0 is **done** (2026-06-24), captured in `growth/dyor-instance.md`. The framing
