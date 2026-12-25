@@ -141,7 +141,7 @@ def _identity_map() -> dict[str, dict[str, str]]:
 
 
 def _stored_board(source: str = "stored", *, peer_groups: bool = False,
-                  penalize_missing_core: bool | None = None) -> dict[str, Any]:
+                  penalize_missing_core: bool | None = None, apply_gates: bool = True) -> dict[str, Any]:
     """{run_id, collected_at, records, results, by_token} for the board, cached
     by (run_id, last collected_at, scoring options) so an in-place refresh
     invalidates it and the screener's toggles get their own entry."""
@@ -160,12 +160,13 @@ def _stored_board(source: str = "stored", *, peer_groups: bool = False,
             con.close()
         run_id, _, collected_at = meta if meta else (None, None, None)
         version = (run_id, str(collected_at))
-    key = (version, bool(peer_groups), penalize_missing_core)
+    key = (version, bool(peer_groups), penalize_missing_core, bool(apply_gates))
     with _BOARD_LOCK:
         hit = _BOARDS.get(key)
         if hit is not None:
             return hit
-    results = (score_universe(records, peer_groups=peer_groups, penalize_missing_core=penalize_missing_core)
+    results = (score_universe(records, peer_groups=peer_groups, penalize_missing_core=penalize_missing_core,
+                              apply_gates=apply_gates)
                if records else [])
     value = {"run_id": run_id, "collected_at": collected_at, "records": records, "results": results,
              "by_token": {r.get("token"): r for r in records},
@@ -189,7 +190,8 @@ def _token_identity(rec: dict[str, Any], ident_map: dict[str, dict[str, str]]) -
 def tokens(source: str = Query("stored", pattern="^(stored|sample)$"),
            detail: bool = Query(False, description="add domain scores, feature values, percentiles, market"),
            peer_groups: bool = False,
-           penalize_missing_core: bool | None = None) -> dict[str, Any]:
+           penalize_missing_core: bool | None = None,
+           apply_gates: bool = Query(True, description="apply the hard disqualifiers (false = score on the numbers alone)")) -> dict[str, Any]:
     """Every token on the board with identity, class, score and tier: the index
     behind /tokens, the sitemap and the per-token pages. With `detail=true` each
     row also carries its domain scores, raw feature values, per-feature
@@ -198,7 +200,8 @@ def tokens(source: str = Query("stored", pattern="^(stored|sample)$"),
     from dyor.classes import FEATURE_DIRECTION
     from dyor.scoring.composite import display
 
-    board = _stored_board(source, peer_groups=peer_groups, penalize_missing_core=penalize_missing_core)
+    board = _stored_board(source, peer_groups=peer_groups, penalize_missing_core=penalize_missing_core,
+                          apply_gates=apply_gates)
     ident = _identity_map() if source == "stored" else {}
     rows = []
     for r in board["results"]:
@@ -208,6 +211,7 @@ def tokens(source: str = Query("stored", pattern="^(stored|sample)$"),
         row = {"id": r.token, "name": who["name"], "symbol": who["symbol"], "image": who["image"],
                "class": rec.get("_class"), "class_label": class_to_dict(rec.get("_class"))["label"],
                "final_score": d["final_score"], "tier": d["tier"], "flags": d["flags"],
+               "raw_score": d["raw_score"], "raw_tier": d["raw_tier"], "gates_applied": d["gates_applied"],
                "coverage": d["coverage"], "confidence": d["confidence"]}
         if detail:
             m = rec.get("_market") or {}
@@ -224,14 +228,15 @@ def tokens(source: str = Query("stored", pattern="^(stored|sample)$"),
             })
         rows.append(row)
     ca = board["collected_at"]
-    return {"scale": 100, "run_id": board["run_id"],
+    return {"scale": 100, "run_id": board["run_id"], "gates_applied": apply_gates,
             "collected_at": ca.isoformat() if hasattr(ca, "isoformat") else ca,
             "count": len(rows), "tokens": rows}
 
 
 @app.get("/api/compare")
 def compare(ids: str = Query(..., description="comma-separated CoinGecko ids, up to 6"),
-            source: str = Query("stored", pattern="^(stored|sample)$")) -> dict[str, Any]:
+            source: str = Query("stored", pattern="^(stored|sample)$"),
+            apply_gates: bool = Query(True, description="apply the hard disqualifiers (false = score on the numbers alone)")) -> dict[str, Any]:
     """Side-by-side material for several tokens on the board: each one's full
     stored analysis (score, record, ledger, summary) so a page can align them
     line for line. Ids not on the board are listed under `missing` (a live
@@ -239,7 +244,7 @@ def compare(ids: str = Query(..., description="comma-separated CoinGecko ids, up
     wanted = [i.strip() for i in ids.split(",") if i.strip()][:6]
     if not wanted or not all(is_gecko_id(i) for i in wanted):
         raise HTTPException(422, "ids must be 1-6 CoinGecko ids")
-    board = _stored_board(source)
+    board = _stored_board(source, apply_gates=apply_gates)
     ident = _identity_map() if source == "stored" else {}
     out, missing = [], []
     for i in wanted:
@@ -262,12 +267,13 @@ def compare(ids: str = Query(..., description="comma-separated CoinGecko ids, up
 
 @app.get("/api/token")
 def token(id: str = Query(..., description="CoinGecko id, e.g. aave"),
-          source: str = Query("stored", pattern="^(stored|sample)$")) -> dict[str, Any]:
+          source: str = Query("stored", pattern="^(stored|sample)$"),
+          apply_gates: bool = Query(True, description="apply the hard disqualifiers (false = score on the numbers alone)")) -> dict[str, Any]:
     """The full analysis (score, record, ledger, summary) for one token on the
     board, with no live collection. 404 when the token is not on the board."""
     if not is_gecko_id(id):
         raise HTTPException(422, "not a CoinGecko id")
-    board = _stored_board(source)
+    board = _stored_board(source, apply_gates=apply_gates)
     rec = board["by_token"].get(id)
     result = board["result_by_token"].get(id)
     if rec is None or result is None:
@@ -284,6 +290,7 @@ def analyze(
     peer_mode: str = Query("class", pattern="^(class|stored|sample|category)$"),
     penalize_missing_core: bool | None = Query(
         None, description="floor a missing core domain (None = config default)"),
+    apply_gates: bool = Query(True, description="apply the hard disqualifiers (false = score on the numbers alone)"),
 ) -> dict[str, Any]:
     """Resolve + score one token against a peer baseline.
 
@@ -294,7 +301,8 @@ def analyze(
 
     try:
         res = analyze_token(q, peer_mode=peer_mode,
-                            penalize_missing_core=penalize_missing_core, persist=True)
+                            penalize_missing_core=penalize_missing_core, apply_gates=apply_gates,
+                            persist=True)
     except AnalysisBusy as exc:
         raise HTTPException(status_code=503, detail=str(exc),
                             headers={"Retry-After": "20"}) from exc
@@ -308,12 +316,13 @@ def screener(
     source: str = Query("sample", pattern="^(sample|stored)$"),
     peer_groups: bool = False,
     penalize_missing_core: bool | None = None,
+    apply_gates: bool = Query(True, description="apply the hard disqualifiers (false = score on the numbers alone)"),
 ) -> dict[str, Any]:
     """Ranked universe from the sample set or the last persisted run."""
     records = _records(source)
 
     results = score_universe(records, peer_groups=peer_groups,
-                             penalize_missing_core=penalize_missing_core)
+                             penalize_missing_core=penalize_missing_core, apply_gates=apply_gates)
     by_token = {r.get("token"): r for r in records}
     rows = []
     for r in results:
@@ -375,6 +384,7 @@ def screen_endpoint(
     min_real_yield: float | None = None,
     max_fdv_mcap: float | None = None,
     limit: int = 50,
+    apply_gates: bool = Query(True, description="apply the hard disqualifiers (false = score on the numbers alone)"),
 ) -> dict[str, Any]:
     """Filter the saved/sample universe by criteria."""
     from dyor.screen import screen
@@ -383,8 +393,8 @@ def screen_endpoint(
     fmax = {"fdv_mcap_ratio": max_fdv_mcap} if max_fdv_mcap is not None else None
     rows = screen(records, asset_class=asset_class or None, min_tier=min_tier or None,
                   min_score=min_score, no_flags=no_flags, feature_min=fmin,
-                  feature_max=fmax, limit=limit)
-    return {"matched": len(rows), "universe": len(records), "results": rows}
+                  feature_max=fmax, limit=limit, apply_gates=apply_gates)
+    return {"matched": len(rows), "universe": len(records), "gates_applied": apply_gates, "results": rows}
 
 
 @app.get("/api/portfolio")

@@ -96,7 +96,8 @@ def _trim_analysis(d: dict[str, Any], peer_limit: int = 8) -> dict[str, Any]:
 @mcp.tool()
 @_counted
 def analyze_token(query: str, peer_mode: str = "class",
-                  penalize_missing_core: bool | None = None) -> dict[str, Any]:
+                  penalize_missing_core: bool | None = None,
+                  apply_gates: bool = True) -> dict[str, Any]:
     """Vet ONE crypto token. Resolve it by name ("Aave"), symbol ("UNI"), or
     contract address (any chain; it resolves the unified token cross-chain), then
     score it.
@@ -114,11 +115,16 @@ def analyze_token(query: str, peer_mode: str = "class",
     "stored" (last saved universe), "sample" (built-in set), or "category"
     (live top-6 of the token's own category, slower).
     penalize_missing_core: floor a DeFi token's score if it has no
-    fees/revenue/TVL data (default = config). This is a research aid, not advice.
+    fees/revenue/TVL data (default = config).
+    apply_gates: false scores on the numbers alone, without the hard
+    disqualifiers; the rules that would have tripped are still listed under
+    `flags` and `score.gates_applied` is false. Say so when quoting such a
+    score. This is a research aid, not advice.
     """
     from dyor.analyze import analyze_token as _analyze
 
-    res = _analyze(query, peer_mode=peer_mode, penalize_missing_core=penalize_missing_core)
+    res = _analyze(query, peer_mode=peer_mode, penalize_missing_core=penalize_missing_core,
+                   apply_gates=apply_gates)
     if res.resolved is None:
         return {"error": f"could not resolve '{query}' to a token",
                 "hint": "try a different name, ticker symbol, or contract address",
@@ -144,16 +150,17 @@ def resolve_token(query: str) -> dict[str, Any]:
 
 @mcp.tool()
 @_counted
-def compare_tokens(queries: list[str], peer_mode: str = "class") -> dict[str, Any]:
+def compare_tokens(queries: list[str], peer_mode: str = "class", apply_gates: bool = True) -> dict[str, Any]:
     """Analyze and compare several tokens at once. Pass a list of names/symbols/
     addresses. Returns a compact ranked summary (token, class, score, tier,
     coverage, flags) for a quick like-for-like read. Use `analyze_token` for the
-    full report on any one of them."""
+    full report on any one of them. apply_gates=false ranks without the hard
+    disqualifiers (flags then list what would have tripped)."""
     from dyor.analyze import analyze_token as _analyze
 
     rows = []
     for q in queries[:10]:
-        res = _analyze(q, peer_mode=peer_mode)
+        res = _analyze(q, peer_mode=peer_mode, apply_gates=apply_gates)
         if res.resolved is None:
             rows.append({"query": q, "error": "unresolved"})
             continue
@@ -167,7 +174,7 @@ def compare_tokens(queries: list[str], peer_mode: str = "class") -> dict[str, An
             "flags": [] if s is None else list(s.flags),
         })
     rows.sort(key=lambda r: (r.get("score") is None, -(r.get("score") or 0)))
-    return {"compared": len(rows), "ranked": rows}
+    return {"compared": len(rows), "gates_applied": apply_gates, "ranked": rows}
 
 
 @mcp.tool()
@@ -188,12 +195,13 @@ def screen_tokens(
     asset_class: str | None = None, min_tier: str | None = None,
     min_score: float | None = None, no_flags: bool = False,
     min_real_yield: float | None = None, max_fdv_mcap: float | None = None,
-    limit: int = 25,
+    limit: int = 25, apply_gates: bool = True,
 ) -> dict[str, Any]:
     """Screen the saved universe by criteria, e.g. asset_class="defi", min_tier="B",
     min_score=60 (scores are 0 to 100), min_real_yield=0.045 (4.5%), no_flags=true.
     Returns matching tokens ranked high to low. The universe is rebuilt weekly by
-    the scheduled `dyor refresh`."""
+    the scheduled `dyor refresh`. apply_gates=false screens on scores without
+    the hard disqualifiers."""
     from dyor.screen import screen
     from dyor.store import db
 
@@ -205,8 +213,10 @@ def screen_tokens(
     fmin = {"real_yield": min_real_yield} if min_real_yield is not None else None
     fmax = {"fdv_mcap_ratio": max_fdv_mcap} if max_fdv_mcap is not None else None
     rows = screen(records, asset_class=asset_class, min_tier=min_tier, min_score=min_score,
-                  no_flags=no_flags, feature_min=fmin, feature_max=fmax, limit=limit)
-    return {"matched": len(rows), "results": rows, "universe_size": len(records)}
+                  no_flags=no_flags, feature_min=fmin, feature_max=fmax, limit=limit,
+                  apply_gates=apply_gates)
+    return {"matched": len(rows), "results": rows, "universe_size": len(records),
+            "gates_applied": apply_gates}
 
 
 @mcp.tool()

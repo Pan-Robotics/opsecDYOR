@@ -99,6 +99,7 @@ def analyze_token(
     peers: list[dict] | None = None,
     peer_mode: str = "stored",   # "stored" | "class" | "sample" | "category"
     penalize_missing_core: bool | None = None,
+    apply_gates: bool = True,
     use_cache: bool = True,
     persist: bool = False,
 ) -> AnalyzeResult:
@@ -121,13 +122,14 @@ def analyze_token(
         raise AnalysisBusy("too many live analyses in flight — try again shortly")
     try:
         return _analyze_locked(query, cfg, peers=peers, peer_mode=peer_mode,
-                               penalize_missing_core=penalize_missing_core,
+                               penalize_missing_core=penalize_missing_core, apply_gates=apply_gates,
                                use_cache=use_cache, persist=persist)
     finally:
         _LIVE_SLOTS.release()
 
 
-def _analyze_locked(query, cfg, *, peers, peer_mode, penalize_missing_core, use_cache, persist):
+def _analyze_locked(query, cfg, *, peers, peer_mode, penalize_missing_core, use_cache, persist,
+                    apply_gates=True):
     with Collector(cfg, use_cache=use_cache) as collector:
         # Share the Collector's CoinGecko client so resolution + collection pace
         # against ONE rate limiter (avoids self-inflicted 429s on the free tier).
@@ -182,7 +184,8 @@ def _analyze_locked(query, cfg, *, peers, peer_mode, penalize_missing_core, use_
         baseline = _stored_peers() or SAMPLE_UNIVERSE
     baseline = [p for p in baseline if p.get("token") != record.get("token")]
 
-    ranked = score_universe([record, *baseline], cfg, penalize_missing_core=penalize_missing_core)
+    ranked = score_universe([record, *baseline], cfg, penalize_missing_core=penalize_missing_core,
+                            apply_gates=apply_gates)
     by_token = {r.token: r for r in ranked}
     rank = next((i + 1 for i, r in enumerate(ranked) if r.token == record["token"]), None)
     return AnalyzeResult(

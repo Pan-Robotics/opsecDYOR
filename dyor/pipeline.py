@@ -232,6 +232,7 @@ def score_universe(
     penalize_missing_core: bool | None = None,
     reference_anchored: bool | None = None,
     reference_dist: dict[str, dict[str, np.ndarray]] | None = None,
+    apply_gates: bool = True,
 ) -> list[ScoreResult]:
     """Score and rank a universe of token records. Returns highest-first.
 
@@ -247,6 +248,10 @@ def score_universe(
     so a token's score/tier is reproducible across the analyze subject, peer
     tables, and the screener. `reference_dist` injects the distributions (tests);
     None loads them from the cached baskets.
+
+    `apply_gates=False` scores without the hard disqualifiers (a reader's
+    "what would it score on the numbers alone" view); the rules are still
+    evaluated and their flags reported.
     """
     cfg = config if config is not None else load_config()
     method = cfg["scoring"]["normalization"]
@@ -295,6 +300,7 @@ def score_universe(
                 advisories=advisories,
                 feature_scores=feature_scores,
                 feature_ref_n=feature_ref_n,
+                apply_gates=apply_gates,
             )
         )
 

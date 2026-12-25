@@ -7,7 +7,7 @@ from typing import Any
 
 from dyor.classes import FEATURE_DIRECTION, class_profile
 from dyor.explain import explain
-from dyor.scoring.composite import SCORE_SCALE, ScoreResult, display
+from dyor.scoring.composite import SCORE_SCALE, ScoreResult, display, to_tier
 
 
 def _num(x: Any) -> float | None:
@@ -49,6 +49,11 @@ def score_to_dict(sr: ScoreResult) -> dict[str, Any]:
         "final_score": display(sr.final_score),
         "scale": SCORE_SCALE,
         "tier": sr.tier,
+        # The hard disqualifiers: `gates_applied` says whether they capped this
+        # score; `raw_score` / `raw_tier` are the score with no gate at all, so
+        # a client can switch views without asking for a re-score.
+        "gates_applied": sr.gates_applied,
+        "raw_tier": to_tier(sr.raw_score),
         "coverage": display(sr.coverage, 0),
         "features_present": sr.features_present,
         "features_total": sr.features_total,
@@ -97,7 +102,11 @@ def analysis_summary(res, score: dict[str, Any], record: dict[str, Any],
                  + (f" ({round(cov)}%)" if cov is not None else "")
                  + f", confidence {score.get('confidence')}"
                  + (f", {round(score['tier_stability'])}% tier-stable" if score.get("tier_stability") is not None else "") + ".")
-    parts.append("Gate flags: " + (", ".join(score["flags"]) if score.get("flags") else "none") + ".")
+    if score.get("gates_applied", True):
+        parts.append("Gate flags: " + (", ".join(score["flags"]) if score.get("flags") else "none") + ".")
+    else:
+        parts.append("Hard disqualifiers switched OFF for this score (final = raw); rules that would have tripped: "
+                     + (", ".join(score["flags"]) if score.get("flags") else "none") + ".")
     feeds = record.get("feeds") or {}
     bad = [f"{k} {v}" for k, v in feeds.items() if v in ("error", "stale")]
     if bad:

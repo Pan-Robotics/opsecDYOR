@@ -49,6 +49,10 @@ class ScoreResult:
     feature_scores: dict[str, float] = field(default_factory=dict)  # feature → percentile, [0, 1]
     feature_ref_n: dict[str, int] = field(default_factory=dict)     # feature → reference-basket size
     gate_cap: float | None = None                                    # None = no cap applied
+    # False when the caller scored with the hard disqualifiers switched off: the
+    # final score is the raw score, and `flags` lists the rules that WOULD have
+    # tripped (evidence, not enforcement).
+    gates_applied: bool = True
 
     @property
     def confidence(self) -> str:
@@ -128,13 +132,15 @@ def score_token(
     advisories: list[str] | None = None,
     feature_scores: dict[str, float] | None = None,
     feature_ref_n: dict[str, int] | None = None,
+    apply_gates: bool = True,
 ) -> ScoreResult:
     """End-to-end for one token: combine → gate → tier.
 
     `record` carries the raw flags the gate inspects (contract_verified,
     fdv_mcap_ratio, days_since_last_commit, ...). Pass a precomputed
     `gate_result` to skip re-evaluation. `coverage` is (features_present,
-    features_total) for the data-completeness indicator.
+    features_total) for the data-completeness indicator. `apply_gates=False`
+    still evaluates the rules (their flags are reported) but does not cap.
     """
     cfg = config if config is not None else load_config()
     w = weights if weights is not None else load_weights(cfg)
@@ -143,7 +149,8 @@ def score_token(
 
     if gate_result is None:
         gate_result = evaluate(record or {}, cfg)
-    final = gate_result.apply(raw) if not _is_missing(raw) else raw
+    enforced = gate_result if apply_gates else GateResult()
+    final = enforced.apply(raw) if not _is_missing(raw) else raw
 
     present, total = coverage
     return ScoreResult(
@@ -157,8 +164,9 @@ def score_token(
         features_present=present,
         features_total=total,
         advisories=list(advisories or []),
-        tier_stability=_tier_stability(domain_scores, w, gate_result, cfg, final),
+        tier_stability=_tier_stability(domain_scores, w, enforced, cfg, final),
         feature_scores=dict(feature_scores or {}),
         feature_ref_n=dict(feature_ref_n or {}),
-        gate_cap=gate_result.cap,
+        gate_cap=enforced.cap,
+        gates_applied=apply_gates,
     )

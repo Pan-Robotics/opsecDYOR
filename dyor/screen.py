@@ -28,11 +28,12 @@ def screen(
     feature_max: dict[str, float] | None = None,   # {"fdv_mcap_ratio": 3}
     peer_groups: bool = False,
     limit: int | None = None,
+    apply_gates: bool = True,
 ) -> list[dict[str, Any]]:
     """Score `records` and return those passing every criterion, ranked high→low.
     `min_score` / `min_coverage` are on the 0–100 scale the results use."""
     by_token = {r.get("token"): r for r in records}
-    results = score_universe(records, config, peer_groups=peer_groups)
+    results = score_universe(records, config, peer_groups=peer_groups, apply_gates=apply_gates)
     max_tier_rank = _TIER_RANK.get((min_tier or "").strip()[:1], 99)
 
     out: list[dict[str, Any]] = []

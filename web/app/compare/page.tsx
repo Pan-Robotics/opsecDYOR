@@ -1,18 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { serverApi, type Analysis, type ExplainFeature } from "@/lib/api";
 import { SITE, breadcrumbJsonLd, jsonLd, pageMeta, tierLetter } from "@/lib/seo";
 import { DOMAIN_LABELS, METRICS, fmtMetric } from "@/lib/metrics";
 import { TierBadge, fmt, fmtUsd } from "@/components/ui";
 import ComparePicker from "@/components/ComparePicker";
 import RememberCompare from "@/components/RememberCompare";
+import CompareGates from "@/components/CompareGates";
+import { ungateAnalysis } from "@/lib/gates";
 
 // Several tokens, line for line: one column per token, one row per figure, the
 // best value in each numeric row highlighted. Server-rendered from the board.
 export const dynamic = "force-dynamic";
 
 const ID_OK = /^[a-z0-9][a-z0-9-]{0,99}$/;
-type Props = { searchParams: Promise<{ tokens?: string }> };
+type Props = { searchParams: Promise<{ tokens?: string; gates?: string }> };
 
 function parseIds(raw?: string): string[] {
   return Array.from(new Set((raw ?? "").split(",").map((s) => s.trim().toLowerCase()).filter((s) => ID_OK.test(s)))).slice(0, 6);
@@ -55,10 +58,13 @@ function featureRow(tokens: Analysis[], key: string): Row | null {
 }
 
 export default async function ComparePage({ searchParams }: Props) {
-  const ids = parseIds((await searchParams).tokens);
+  const sp = await searchParams;
+  const ids = parseIds(sp.tokens);
+  const gatesOff = sp.gates === "off";
   const [index, res] = await Promise.all([serverApi.tokens(false), ids.length ? serverApi.compare(ids, false) : Promise.resolve(null)]);
   const options = (index?.tokens ?? []).map((t) => ({ id: t.id, name: t.name, symbol: t.symbol }));
-  const tokens = (res?.tokens ?? []).filter((t) => t.resolved && t.score);
+  const tokens = (res?.tokens ?? []).filter((t) => t.resolved && t.score)
+    .map((t) => (gatesOff ? ungateAnalysis(t) : t));
   const missing = res?.missing ?? [];
 
   const groups: { title: string; rows: Row[] }[] = [];
@@ -117,6 +123,7 @@ export default async function ComparePage({ searchParams }: Props) {
   return (
     <div className="space-y-6">
       <RememberCompare ids={ids} />
+      <div className="flex justify-end"><Suspense fallback={null}><CompareGates off={gatesOff} /></Suspense></div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbJsonLd([
         { name: "Home", path: "/" }, { name: "Compare", path },
       ])) }} />

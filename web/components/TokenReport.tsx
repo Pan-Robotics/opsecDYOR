@@ -281,7 +281,13 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
 
         {s && (
           <>
-            {s.flags.length > 0 && (
+            {s.gates_applied === false && (
+              <div className="mt-4 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+                <b>Hard disqualifiers off.</b> This is the score on the numbers alone, without the gate that normally caps or zeroes it.
+                {s.flags.length > 0 ? ` With them on, ${s.flags.join(", ")} would apply.` : " None of them would trip for this token."}
+              </div>
+            )}
+            {s.flags.length > 0 && s.gates_applied !== false && (
               <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
                 <b>Gate flags:</b> {s.flags.join(", ")}. These capped or zeroed the score (see the gate table below).
               </div>
@@ -498,10 +504,15 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
           {/* gate */}
           <div className="mt-6">
             <div className="font-semibold text-white">Gate: hard disqualifiers</div>
-            <p className="mt-1 text-xs text-muted">Each rule is checked against the figures shown; missing data never trips a rule. The strictest tripped rule sets the ceiling.</p>
+            <p className="mt-1 text-xs text-muted">
+              Each rule is checked against the figures shown; missing data never trips a rule. The strictest tripped rule sets the ceiling.
+              {ex.gate.applied === false ? " The gates are switched off for this view: a tripped rule is shown but not applied." : ""}
+            </p>
             <ul className="mt-2 md:hidden">{ex.gate.rules.map((g) => <GateCard key={g.rule} g={g} />)}</ul>
             <div className="mt-2 border-t border-edge pt-2 text-sm font-semibold text-white md:hidden">
-              {ex.gate.cap === null
+              {ex.gate.applied === false
+                ? `Gates switched off, so the final score is the raw score: ${fmt(ex.gate.final_score)}`
+                : ex.gate.cap === null
                 ? `No rule tripped, so the final score is the raw score: ${fmt(ex.gate.final_score)}`
                 : `Ceiling ${fmt(ex.gate.cap)}, so the final score is min(${fmt(ex.gate.raw_score)}, ${fmt(ex.gate.cap)}) = ${fmt(ex.gate.final_score)}`}
             </div>
@@ -519,7 +530,9 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
                 <tfoot>
                   <tr className="border-t border-edge font-semibold text-white">
                     <td className="py-2 pr-3" colSpan={3}>
-                      {ex.gate.cap === null
+                      {ex.gate.applied === false
+                        ? "Gates switched off, so the final score is the raw score"
+                        : ex.gate.cap === null
                         ? "No rule tripped, so the final score is the raw score"
                         : `Ceiling ${fmt(ex.gate.cap)}, so the final score is min(${fmt(ex.gate.raw_score)}, ${fmt(ex.gate.cap)})`}
                     </td>

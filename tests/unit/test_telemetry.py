@@ -58,7 +58,7 @@ def test_mcp_wrapper_keeps_tool_schemas_and_counts(on):
     tools = {t.name: t for t in asyncio.run(mcp_server.mcp.list_tools())}
     assert len(tools) == 11
     props = tools["analyze_token"].inputSchema["properties"]
-    assert set(props) == {"query", "peer_mode", "penalize_missing_core"}
+    assert set(props) == {"query", "peer_mode", "penalize_missing_core", "apply_gates"}
     assert "Vet ONE crypto token" in tools["analyze_token"].description
     mcp_server.asset_classes()
     assert ("mcp", "asset_classes") in {(i["kind"], i["name"]) for i in telemetry._drain()}

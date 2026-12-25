@@ -326,6 +326,7 @@ def explain(record: dict | None, result: ScoreResult | None, config: dict | None
         "evidence": evidence.get(name, []),
     } for name, r in rules.items()]
     gate = {
+        "applied": result.gates_applied,   # False: scored with the gates switched off
         "rules": gate_rows,
         "flags": sorted(flags),
         "cap": display(result.gate_cap) if result.gate_cap is not None else None,

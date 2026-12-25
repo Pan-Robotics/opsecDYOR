@@ -8,6 +8,8 @@ import { MobileTokenRow } from "@/components/TokenRows";
 import { NARROW, useMediaQuery } from "@/components/useMediaQuery";
 import { useAppStateHydrated, useStickyState } from "@/components/AppState";
 import { METRICS, fmtMetric, metricByKey, type Metric } from "@/lib/metrics";
+import GatesToggle, { useGates } from "@/components/GatesToggle";
+import { ungateRow } from "@/lib/gates";
 
 const CLASSES = ["defi", "l1", "monetary", "meme", "stablecoin"];
 const PRESETS: { label: string; metric: string; order: "best" | "worst" }[] = [
@@ -42,7 +44,10 @@ export default function ScreenerPage() {
   // cheap to refetch), so coming back from Compare or a token page is instant.
   type Board = { rows: TokenDetail[]; run: string | null; at: string | null };
   const [board, setBoard] = useStickyState<Board | null>(`cache:screener:${peerGroups ? 1 : 0}${penalize ? 1 : 0}`, null);
-  const rows = board?.rows ?? null;
+  const [gatesOn] = useGates();
+  // Gates off re-labels the loaded rows (raw score and tier); no refetch.
+  const rows = useMemo(() => (board?.rows ? (gatesOn ? board.rows : board.rows.map(ungateRow)) : null),
+                       [board, gatesOn]);
   const meta = { run: board?.run ?? null, at: board?.at ?? null };
 
   const [metricKey, setMetricKey] = useStickyState("screener:metric", "final_score");
@@ -167,7 +172,8 @@ export default function ScreenerPage() {
         </div>
         <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
           <span>{metric.blurb} {metric.kind === "feature" ? (metric.higherIsBetter ? "Higher is better." : "Lower is better.") : ""}</span>
-          <label className="ml-auto flex cursor-pointer items-center gap-2">
+          <GatesToggle className="ml-auto text-xs" />
+          <label className="flex cursor-pointer items-center gap-2">
             <input type="checkbox" checked={peerGroups} onChange={(e) => setPeerGroups(e.target.checked)} /> rank within category
           </label>
           <label className="flex cursor-pointer items-center gap-2">

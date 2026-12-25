@@ -27,6 +27,19 @@ def test_screener_peer_groups_param():
     assert r.status_code == 200
 
 
+def test_apply_gates_param_switches_the_gate_off():
+    on = {r["token"]: r for r in client.get("/api/screener", params={"source": "sample"}).json()["results"]}
+    off = {r["token"]: r for r in client.get("/api/screener", params={"source": "sample", "apply_gates": "false"}).json()["results"]}
+    assert all(r["gates_applied"] is True for r in on.values())
+    assert all(r["gates_applied"] is False and r["final_score"] == r["raw_score"] for r in off.values())
+    gated = [t for t, r in on.items() if r["flags"] and r["final_score"] < r["raw_score"]]
+    assert gated, "the sample universe should have at least one capped token"
+    assert all(off[t]["flags"] == on[t]["flags"] for t in gated)       # still reported
+    assert all(off[t]["tier"] == on[t]["raw_tier"] for t in gated)
+    board = client.get("/api/tokens", params={"source": "sample", "apply_gates": "false"}).json()
+    assert board["gates_applied"] is False and all("raw_score" in t for t in board["tokens"])
+
+
 def test_classes():
     r = client.get("/api/classes")
     names = {c["name"] for c in r.json()["classes"]}

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { serverApi } from "@/lib/api";
 import { SITE, abs, breadcrumbJsonLd, jsonLd, snippet, tierLetter } from "@/lib/seo";
-import TokenReport from "@/components/TokenReport";
+import GatedTokenReport from "@/components/GatedTokenReport";
 import TokenLink from "@/components/TokenLink";
 
 // Permanent, server-rendered page per token on the board: the full report in
@@ -83,7 +83,7 @@ export default async function TokenPage({ params }: Props) {
         </ol>
       </nav>
 
-      <TokenReport a={a} headingTag="h1" permalink={false} />
+      <GatedTokenReport a={a} headingTag="h1" permalink={false} />
 
       {a.summary && (
         <section className="card">

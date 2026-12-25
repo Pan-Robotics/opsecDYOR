@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, type Analysis } from "@/lib/api";
 import { Spinner } from "@/components/ui";
-import TokenReport from "@/components/TokenReport";
+import GatedTokenReport from "@/components/GatedTokenReport";
 import Markdown from "@/components/Markdown";
 import { useAppStateHydrated, useStickyState } from "@/components/AppState";
 
@@ -138,7 +138,7 @@ function AnalyzeInner() {
       )}
       {result && result.resolved && (
         <>
-          <TokenReport a={result} />
+          <GatedTokenReport a={result} />
           <div className="card">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="font-semibold text-white">🧠 Analyst memo</h3>

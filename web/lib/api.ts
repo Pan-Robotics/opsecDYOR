@@ -5,6 +5,8 @@ export type Score = {
   raw_score: number | null;
   final_score: number | null;
   tier: string;
+  gates_applied?: boolean;      // false: scored with the hard disqualifiers off (final = raw)
+  raw_tier?: string;            // the tier of raw_score, i.e. with no gate at all
   coverage: number | null;
   features_present: number;
   features_total: number;
@@ -99,7 +101,8 @@ export type Explain = {
             penalize_missing_core: boolean; missing_core_penalty: number | null; scale: number };
   features: ExplainFeature[];
   domains: ExplainDomain[];
-  gate: { rules: ExplainGateRule[]; flags: string[]; cap: number | null; raw_score: number | null; final_score: number | null };
+  gate: { applied?: boolean; rules: ExplainGateRule[]; flags: string[]; cap: number | null;
+          raw_score: number | null; final_score: number | null };
   tier: { tier: string; thresholds: { label: string; min: number }[]; stability: number | null;
           confidence: string; coverage: { present: number; total: number; pct: number | null } };
 };
@@ -125,6 +128,7 @@ export type TokenListing = {
   id: string; name: string; symbol: string; image?: string | null;
   class: string | null; class_label: string;
   final_score: number | null; tier: string; flags: string[];
+  raw_score?: number | null; raw_tier?: string; gates_applied?: boolean;
   coverage: number | null; confidence: string;
 };
 export type TokenDetail = TokenListing & {
