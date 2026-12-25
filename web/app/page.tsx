@@ -64,24 +64,47 @@ export default function Home() {
           <span className="text-white">asset-class-aware</span>, so Bitcoin is not judged like a DeFi app.
           Search any token, screen a universe, build a portfolio, or call it from your AI agent. Built on free, open data.
         </p>
-        {/* the case for the whole thing, in someone else's words: two independent Coin Bureau primers */}
-        <div className="mt-6 max-w-3xl">
+        {/* testimonial: unsolicited public feedback on X from a source in the data stack */}
+        <div className="mt-6 max-w-5xl">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">What others are saying</h2>
+          <figure className="card mt-2 border-brand/30 bg-gradient-to-br from-panel to-panel2">
+            <blockquote className="text-lg leading-relaxed text-white">
+              <span aria-hidden="true" className="mr-1 font-orbitron text-2xl text-brand">“</span>
+              Nice work, and thanks for including{" "}
+              <a href="https://x.com/ethplorer/status/2080368802261254331" target="_blank" rel="noopener noreferrer"
+                className="text-brand hover:text-brand2">@ethplorer</a>{" "}
+              in the data stack. We tested four projects in DYOR and found its risk signals broadly
+              aligned with our own framework based on stablecoin reserves and the Printing-Press
+              Index (PPI).
+            </blockquote>
+            <figcaption className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+              <a href="https://x.com/ethplorer/status/2080368802261254331" target="_blank" rel="noopener noreferrer"
+                className="font-semibold text-white hover:text-brand">Ethplorer</a>
+              <a href="https://x.com/ethplorer/status/2080368802261254331" target="_blank" rel="noopener noreferrer"
+                className="text-muted hover:text-white">Ethereum token explorer and analytics. View the post on X</a>
+              <span className="pill border border-edge bg-panel2 text-muted">holder-concentration source</span>
+            </figcaption>
+          </figure>
+        </div>
+        {/* the case for the whole thing, in someone else's words: independent primers (Coin Bureau, Bankless) */}
+        <div className="mt-6 max-w-5xl">
           <div className="text-xs font-semibold uppercase tracking-wide text-muted">Why fundamentals, why now</div>
-          <div className="mt-2 grid gap-4 sm:grid-cols-2">
+          <div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <VideoEmbed id="ymC44d3Godo" title="Crypto Has CHANGED (You Need To Know How)" by="Coin Bureau" />
             <VideoEmbed id="JbnZ4AzZ2ik" title="How to Research Crypto Like a Pro in 2026" by="Coin Bureau" />
+            <VideoEmbed id="ftfKShZgCIo" title="The 6 Biggest Crypto Predictions for 2027" by="Bankless" />
           </div>
           <p className="mt-2 text-sm text-muted">
-            Two short primers on how the market has changed and how to research a token properly. DYOR turns that process
-            into a score, with the working shown. Independent videos, not affiliated with DYOR.
+            How the market has changed, how to research a token properly, and where it may be heading in 2027. DYOR turns
+            that research into a score, with the working shown. Independent videos, not affiliated with DYOR.
           </p>
         </div>
-        <div className="mt-7 flex flex-wrap gap-3">
+        <div className="mt-7 flex flex-wrap items-center gap-3">
           <Link href="/analyze" className="btn" data-track="cta" data-track-subject="hero-analyze">🔍 Analyze a token</Link>
           <Link href="/screener" className="btn-ghost" data-track="cta" data-track-subject="hero-screener">Open the screener</Link>
           <Link href="/methodology" className="btn-ghost !text-muted hover:!text-white" data-track="cta" data-track-subject="hero-methodology">How scoring works</Link>
           {/* straight to the plans and the waitlist; green so it stands apart from the gold actions */}
-          <a href="#pricing" data-track="join_now" data-track-subject="hero" className="inline-flex min-h-[2.5rem] items-center justify-center rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-[#04101b] transition hover:bg-emerald-400">
+          <a href="#pricing" data-track="join_now" data-track-subject="hero" className="inline-flex min-h-[5rem] items-center justify-center rounded-xl bg-emerald-500 px-8 py-4 text-2xl font-bold text-[#04101b] transition hover:bg-emerald-400">
             Join now
           </a>
         </div>
@@ -126,6 +149,9 @@ export default function Home() {
         </div>
       </section>
 
+      {/* plans and the waitlist, right after the feature list */}
+      <Pricing />
+
       {/* how it works */}
       <section>
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">How it works</h2>
@@ -168,29 +194,6 @@ export default function Home() {
           <div className="font-semibold text-white">🟢 Free core, open methodology</div>
           <p className="mt-1 text-sm text-muted">The analyzer, screener, compare view and token pages are free, need no account, and show the same score to everyone. No black box: the methodology is inspectable and the API is documented. Paid tiers add the pipes and the depth; see the <a href="#pricing" className="text-brand hover:text-brand2">plans</a>.</p>
         </div>
-      </section>
-
-      {/* testimonial — unsolicited public feedback on X from a source in the data stack */}
-      <section>
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">What others are saying</h2>
-        <figure className="card mt-4 border-brand/30 bg-gradient-to-br from-panel to-panel2">
-          <blockquote className="text-lg leading-relaxed text-white">
-            <span aria-hidden="true" className="mr-1 font-orbitron text-2xl text-brand">“</span>
-            Nice work, and thanks for including{" "}
-            <a href="https://x.com/ethplorer/status/2080368802261254331" target="_blank" rel="noopener noreferrer"
-              className="text-brand hover:text-brand2">@ethplorer</a>{" "}
-            in the data stack. We tested four projects in DYOR and found its risk signals broadly
-            aligned with our own framework based on stablecoin reserves and the Printing-Press
-            Index (PPI).
-          </blockquote>
-          <figcaption className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-            <a href="https://x.com/ethplorer/status/2080368802261254331" target="_blank" rel="noopener noreferrer"
-              className="font-semibold text-white hover:text-brand">Ethplorer</a>
-            <a href="https://x.com/ethplorer/status/2080368802261254331" target="_blank" rel="noopener noreferrer"
-              className="text-muted hover:text-white">Ethereum token explorer and analytics. View the post on X</a>
-            <span className="pill border border-edge bg-panel2 text-muted">holder-concentration source</span>
-          </figcaption>
-        </figure>
       </section>
 
       {/* plans and the waitlist */}
