@@ -10,3 +10,9 @@
 # The wrapper handles flock (no overlapping collectors), logging and exit codes:
 #   script: /usr/local/bin/dyor-refresh   log: /var/log/dyor-refresh.log
 7 3 * * 0 /usr/local/bin/dyor-refresh
+
+# IndexNow (Bing, Yandex, Seznam, Naver): resubmit every sitemap URL two hours
+# after the refresh starts (~35 min collect + the hourly ISR of token pages and
+# sitemap), so engines recrawl the new scores. Google reads the sitemaps via
+# Search Console instead.
+7 5 * * 0 python3 /root/DYOR/deploy/indexnow.py >> /var/log/dyor-indexnow.log 2>&1
