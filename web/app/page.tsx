@@ -103,7 +103,7 @@ export default function Home() {
           <Link href="/analyze" className="btn" data-track="cta" data-track-subject="hero-analyze">🔍 Analyze a token</Link>
           <Link href="/screener" className="btn-ghost" data-track="cta" data-track-subject="hero-screener">Open the screener</Link>
           <Link href="/methodology" className="btn-ghost !text-muted hover:!text-white" data-track="cta" data-track-subject="hero-methodology">How scoring works</Link>
-          {/* straight to the plans and the waitlist; green so it stands apart from the gold actions */}
+          {/* straight to the plans; green so it stands apart from the gold actions */}
           <a href="#pricing" data-track="join_now" data-track-subject="hero" className="inline-flex min-h-[5rem] items-center justify-center rounded-xl bg-emerald-500 px-8 py-4 text-2xl font-bold text-[#04101b] transition hover:bg-emerald-400">
             Join now
           </a>
@@ -149,7 +149,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* plans and the waitlist, right after the feature list */}
+      {/* plans, right after the feature list */}
       <Pricing />
 
       {/* how it works */}
@@ -195,9 +195,6 @@ export default function Home() {
           <p className="mt-1 text-sm text-muted">The analyzer, screener, compare view and token pages are free, need no account, and show the same score to everyone. No black box: the methodology is inspectable and the API is documented. Paid tiers add the pipes and the depth; see the <a href="#pricing" className="text-brand hover:text-brand2">plans</a>.</p>
         </div>
       </section>
-
-      {/* plans and the waitlist */}
-      <Pricing />
 
       {/* CTA */}
       <section className="card flex flex-col items-start gap-3 bg-gradient-to-br from-panel to-panel2 sm:flex-row sm:items-center sm:justify-between">
