@@ -65,15 +65,54 @@ INSTRUCTIONS = (
 mcp = FastMCP("dyor", instructions=INSTRUCTIONS, transport_security=_TRANSPORT_SECURITY)
 
 
+# Live analyses each tool runs (the rest read the stored board). Callables get the tool's kwargs.
+_LIVE_COST = {
+    "analyze_token": lambda kw: 1,
+    "analyst_memo": lambda kw: 1,
+    "compare_tokens": lambda kw: min(10, len(kw.get("queries") or [])),
+    "score_portfolio": lambda kw: min(10, len(kw.get("tokens") or [])),
+}
+
+
+def _http_request():
+    """The HTTP request behind the current tool call (streamable HTTP), or None (stdio, tests)."""
+    try:
+        return mcp.get_context().request_context.request
+    except Exception:
+        return None
+
+
+def _meter(name: str, kwargs: dict[str, Any]):
+    """(caller, live, refusal): the plan check for one tool call (dyor.access)."""
+    from dyor import access
+
+    req = _http_request()
+    if req is None or not access.enabled():
+        return None, 0, None
+    try:
+        caller = access.resolve(req.headers, req.query_params, req.cookies,
+                                req.client.host if req.client else None, surface="mcp")
+    except access.KeyRejected as exc:
+        return None, 0, {"error": str(exc)}
+    except Exception as exc:
+        return None, 0, {"error": f"could not verify the API key right now ({type(exc).__name__}); retry shortly"}
+    live = _LIVE_COST.get(name, lambda kw: 0)(kwargs)
+    return caller, live, access.charge(caller, live=live)
+
+
 def _counted(fn):
-    """Count each tool call for the admin panel's site analytics (dyor.telemetry; off without a token)."""
+    """Plan limits, then per-tool call counts for the admin panel (dyor.telemetry; off without a token)."""
     import functools
     import time as _time
 
-    from dyor import telemetry
+    from dyor import access, telemetry
 
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
+        caller, live, refusal = _meter(fn.__name__, kwargs)
+        if refusal:
+            telemetry.record("mcp", fn.__name__, False, 0.0)
+            return refusal
         started = _time.perf_counter()
         ok = False
         try:
@@ -81,6 +120,8 @@ def _counted(fn):
             ok = True
             return out
         finally:
+            if caller is not None and live and not ok:
+                access.refund_live(caller, live)
             telemetry.record("mcp", fn.__name__, ok, (_time.perf_counter() - started) * 1000)
 
     return wrapper
@@ -311,6 +352,8 @@ def main() -> None:
         transport = argv[argv.index("--transport") + 1]
     if "--port" in argv:
         mcp.settings.port = int(argv[argv.index("--port") + 1])
+    from dyor.access import install_log_redaction
+    install_log_redaction()
     mcp.run(transport=transport)
 
 

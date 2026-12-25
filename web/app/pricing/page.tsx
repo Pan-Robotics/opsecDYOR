@@ -4,28 +4,28 @@ import Pricing from "@/components/Pricing";
 import { breadcrumbJsonLd, faqJsonLd, jsonLd, pageMeta } from "@/lib/seo";
 
 // The plans page: the same table as the home page, with the questions a person
-// has before joining the waitlist. Server-rendered copy, client-side waitlist.
+// has before paying. Server-rendered copy; checkout is on the accounts service.
 export const metadata: Metadata = pageMeta({
-  title: "Plans and waitlist: free research, paid API, MCP and tools",
-  description: "DYOR's analyzer, screener, compare view and token pages are free for everyone. Pro ($8.99 a month), Business ($49.99 a month) and Enterprise add API keys, the hosted MCP server at scale, the Tools page, deeper data and alerts. Join the waitlist and your tier is switched on at launch.",
+  title: "Plans: free research, paid API keys, MCP and tools",
+  description: "DYOR's analyzer, screener, compare view and token pages are free for everyone. Pro ($7.99 a month) and Business ($39.99 a month, 5 seats) add API keys, the hosted MCP server at scale, the Tools page, deeper data and alerts. Pay by card or in USDC or USDT.",
   path: "/pricing",
 });
 
 const FAQ = [
   { q: "Is DYOR still free?",
-    a: "Yes. The analyzer, screener, compare view and every token page are free, need no account, and stay that way. Until the paid tiers launch, everything else on the site is free as well." },
+    a: "Yes. The analyzer, screener, compare view and every token page are free, need no account, and stay that way. Free includes 10 live analyses a day and 25 API or MCP calls a day." },
   { q: "What do the paid tiers add?",
     a: "The pipes and the depth rather than a different score: API keys with a monthly quota, keyed access to the hosted MCP server for AI agents, the Tools page (portfolio scorer, barbell builder, backtest), deeper data panels such as the unlock calendar and developer and social series, and alerts. Business adds seats and team routing; Enterprise is a custom quota with an SLA." },
   { q: "Does paying change my scores?",
     a: "No. One scoring model runs for everyone and the paid upstream data feeds it for everyone. A free visitor and a paying subscriber see the same number for the same token; subscriptions fund the data and buy access to more of it." },
-  { q: "What happens when I join the waitlist?",
-    a: "The tier you chose is recorded on your CryptoOpsec account, together with any contact you gave for the launch notice. On launch day the plan is switched on for that account. Nothing is charged until you decide to pay, and you can change or leave the request from the account page at any time." },
+  { q: "How do API keys work?",
+    a: "Create a key on your CryptoOpsec account page and send it as a bearer token or an X-API-Key header; MCP clients that only take a URL (such as a claude.ai connector) can add ?key= to the server URL. Calls made with a key count against your plan rather than the anonymous allowance. Keys are shown once and can be revoked at any time." },
   { q: "What does it cost?",
-    a: "Pro is $8.99 a month and Business is $49.99 a month; Enterprise is priced per deal. Nothing is charged until the tiers launch and you choose to pay." },
-  { q: "How will I pay at launch?",
-    a: "With the wallet you sign in with, in stablecoins, or by card for teams that need invoices. Waitlist members hear first." },
-  { q: "Why join now rather than at launch?",
-    a: "Demand decides what gets built and bought first: which data sources, which tools, how large the quotas are. A waitlist entry is a vote, and it costs nothing." },
+    a: "Pro is $7.99 a month or $79.90 a year; Business is $39.99 a month or $399.90 a year and includes 5 seats. Enterprise is priced per deal." },
+  { q: "How do I pay?",
+    a: "By card through Stripe, which renews automatically and can be cancelled any time from the billing portal, or in USDC or USDT on Base, Arbitrum, Ethereum or Solana, which buys a fixed month or year with no renewal. Time already paid for is never lost: buying the same plan again adds to it, and switching plans converts the remaining time at its value." },
+  { q: "How do seats work on Business?",
+    a: "The account that buys Business creates a team and sends invite links. Each member signs in with their own wallet and shares the plan's quotas and keys allowance. Members can leave, and the owner can remove them, at any time." },
 ];
 
 export default function PricingPage() {

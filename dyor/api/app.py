@@ -16,6 +16,7 @@ from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 
 from dyor.api import jobs
 from dyor.api.auth import classify
@@ -56,6 +57,53 @@ async def _count_calls(request: Request, call_next):
         name = f"{request.method} {getattr(route, 'path', None) or 'unmatched'}"
         kind = telemetry.classify_request(request.headers, request.client.host if request.client else None)
         telemetry.record(kind, name, ok, (time.perf_counter() - started) * 1000)
+
+
+# --- plan limits (dyor.access): API keys, per-account quotas, anonymous per-IP allowance ---
+from dyor.access import install_log_redaction as _install_log_redaction
+
+_install_log_redaction()
+_UNMETERED = {"/api/health", "/api/me"}
+
+
+def _live_cost(request: Request) -> int:
+    path = request.url.path
+    if path in ("/api/analyze", "/api/memo"):
+        return 1
+    if path == "/api/portfolio":
+        return min(10, len([t for t in request.query_params.get("tokens", "").split(",") if t.strip()]))
+    return 0
+
+
+@app.middleware("http")
+async def _meter(request: Request, call_next):
+    """Count each call against the caller's plan; refuse with 429 past a limit.
+    Registered after _count_calls, so it wraps it: a refused call never reaches the endpoint."""
+    from fastapi.responses import JSONResponse
+
+    from dyor import access
+
+    path = request.url.path
+    if not access.enabled() or not path.startswith("/api/") or path in _UNMETERED or request.method == "OPTIONS":
+        return await call_next(request)
+    has_key = access.key_from(request.headers, request.query_params) is not None
+    surface = "web" if request.headers.get("sec-fetch-site") == "same-origin" and not has_key else "api"
+    try:
+        caller = await run_in_threadpool(access.resolve, request.headers, request.query_params, request.cookies,
+                                         request.client.host if request.client else None, surface=surface)
+    except access.KeyRejected as exc:
+        return JSONResponse(status_code=401, content={"error": str(exc)})
+    except Exception as exc:  # accounts unreachable: say so rather than guess the plan
+        return JSONResponse(status_code=503, headers={"Retry-After": "10"},
+                            content={"error": f"could not verify the API key right now ({type(exc).__name__}); retry shortly"})
+    live = _live_cost(request)
+    refusal = await run_in_threadpool(access.charge, caller, live=live)
+    if refusal:
+        return JSONResponse(status_code=429, content=refusal, headers={"Retry-After": "3600"})
+    response = await call_next(request)
+    if live and response.status_code >= 400:
+        await run_in_threadpool(access.refund_live, caller, live)
+    return response
 
 
 app.add_middleware(
@@ -101,6 +149,23 @@ def me(request: Request):
         raise HTTPException(status_code=401, detail={"error": "not signed in", "reason": reason,
                                                      "login": f"{get_settings().accounts_issuer}/login"})
     return {"user": user.to_dict()}
+
+
+@app.get("/internal/usage", include_in_schema=False)
+def internal_usage(request: Request, bs: str = Query(...), keys: str = "") -> dict[str, Any]:
+    """Usage counts for the accounts service (loopback, shared secret; nginx never routes /internal)."""
+    from dyor import access, usage
+
+    secret = get_settings().internal_secret
+    got = request.headers.get("x-internal-secret", "")
+    if (request.headers.get("x-forwarded-for") or not secret
+            or not hmac.compare_digest(got.encode(), secret.encode())):
+        raise HTTPException(404, "not found")
+    out: dict[str, Any] = usage.snapshot(bs)
+    out["shared"] = bs.startswith("t:")
+    out["keys"] = {k: usage.snapshot(f"k:{k}") for k in keys.split(",")[:50] if k.strip()}
+    out["metering"] = access.enabled()
+    return out
 
 
 @app.get("/api/health")

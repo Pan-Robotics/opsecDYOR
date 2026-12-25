@@ -3,6 +3,7 @@ import { track } from "@/lib/analytics";
 import { useEffect, useState } from "react";
 import { api, type OpenApiSchema } from "@/lib/api";
 import { Spinner } from "@/components/ui";
+import { ACCOUNTS_URL as ACCOUNTS } from "@/lib/account";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8077";
 const MCP_URL = process.env.NEXT_PUBLIC_MCP_URL ?? "https://dyor.cryptoopsec.com/mcp";
@@ -206,7 +207,8 @@ export default function ApiMcpPage() {
         <ul className="mt-3 list-disc space-y-1 pl-4 text-sm text-muted">
           <li>Endpoint: <code className="text-sky-300">{MCP_URL}</code> (streamable-http). Cursor, Claude Desktop &ldquo;Connectors&rdquo;, and other URL-based clients can use it directly.</li>
           <li>Tools resolve tokens cross-chain and collect live data on first call, so the first request can take a few seconds.</li>
-          <li>Read-only research surface, no API key required. Hosted by CryptoOpsec; usage may be rate-limited.</li>
+          <li>Read-only research surface. Without a key it works at the free allowance (25 calls a day per network, 10 of them live analyses). Connectors such as claude.ai share their provider&apos;s network, so use a key there.</li>
+          <li>With a key: add it to the URL, <code className="text-sky-300">{MCP_URL}?key=cos_…</code>, or send <code className="text-sky-300">Authorization: Bearer cos_…</code>. Calls then count against your plan. <a href={`${ACCOUNTS}/account#keys`} className="text-brand hover:text-brand2">Create a key</a>.</li>
         </ul>
 
         <div className="mt-5 mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Or self-host (local stdio)</div>

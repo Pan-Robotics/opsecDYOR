@@ -80,6 +80,10 @@ class Settings(BaseSettings):
     accounts_issuer: str = "https://accounts.cryptoopsec.com"
     accounts_audience: str = "cryptoopsec"
     accounts_cookie: str = "__Secure-cos_at"
+    # Plan limits: API keys are verified against the accounts service over loopback with
+    # this shared secret (the same INTERNAL_SECRET is set on accounts). Unset = keys are rejected.
+    accounts_internal_url: str = "http://127.0.0.1:3020"
+    internal_secret: str | None = None
 
     # Site analytics: where to push API / MCP call counts (accounts service, loopback) and
     # the shared token. Unset token = counting is off.

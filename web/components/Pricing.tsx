@@ -1,116 +1,58 @@
 "use client";
 import { track } from "@/lib/analytics";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { CONTACT_KINDS, captureCampaign, isWaitlistTier, joinWaitlist, leaveWaitlist, loginUrl, useAccount, type ContactKind, type WaitlistTier } from "@/lib/account";
-import { PAID_TIERS, ROWS, TIERS, tierById, type TierId } from "@/lib/tiers";
+import { useEffect, useState } from "react";
+import { ACCOUNTS_URL, captureCampaign, loginUrl, useAccount } from "@/lib/account";
+import { ROWS, TIERS, perMonthNote, priceLabel, type Period, type TierId } from "@/lib/tiers";
 
-// The plans table with the waitlist built in. Nothing is for sale yet: a paid
-// column's button records the tier on the person's CryptoOpsec account so it can
-// be switched on at launch. Signed-out visitors go through the wallet sign-in
-// and come back to the same spot with their draft intact.
+// The plans table. Checkout happens on accounts.cryptoopsec.com (card through Stripe,
+// or USDC/USDT on Base, Arbitrum, Ethereum or Solana); signed-out visitors sign in
+// with a wallet first and land on the same plan. Enterprise is a request, set up by hand.
 //
 // Layout: one card per tier up to the lg breakpoint, the comparison table above it.
-
-const DRAFT_KEY = "dyor:waitlist-draft";
-type Draft = { tier: WaitlistTier; kind: ContactKind; contact: string; note: string; submit: boolean };
-
-const readDraft = (): Draft | null => {
-  try { const d = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? "null"); return d && isWaitlistTier(d.tier) ? d : null; } catch { return null; }
-};
-const writeDraft = (d: Draft | null) => { try { d ? sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d)) : sessionStorage.removeItem(DRAFT_KEY); } catch { /* private mode */ } };
 
 const Check = () => <span className="text-emerald-300" aria-label="Included">✓</span>;
 const Cell = ({ v }: { v: string | boolean }) =>
   v === true ? <Check /> : v === false ? <span className="text-muted">No</span> : <span>{v}</span>;
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const day = (s: string) => new Date(s).toLocaleDateString(undefined, { dateStyle: "medium" });
+const checkoutUrl = (id: TierId, period: Period) =>
+  id === "enterprise" ? `${ACCOUNTS_URL}/account?waitlist=enterprise` : `${ACCOUNTS_URL}/account?checkout=${id}&period=${period}#billing`;
 
 export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
-  const { loading, user, setUser } = useAccount();
-  const [open, setOpen] = useState<WaitlistTier | null>(null);
-  const [kind, setKind] = useState<ContactKind>("email");
-  const [contact, setContact] = useState("");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [justJoined, setJustJoined] = useState<WaitlistTier | null>(null);
-  const form = useRef<HTMLFormElement>(null);
-  const handled = useRef(false);
+  const { loading, user } = useAccount();
+  const [period, setPeriod] = useState<Period>("month");
 
-  const waitlist = user?.waitlist ?? null;
-
-  const openFor = (tier: WaitlistTier) => {
-    track("waitlist_open", tier);
-    setError(null); setJustJoined(null);
-    if (waitlist && !open) { setKind(waitlist.contact_kind ?? "email"); setContact(waitlist.contact ?? ""); setNote(waitlist.note ?? ""); }
-    setOpen(tier);
-    setTimeout(() => form.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
-  };
-
-  const signInThenJoin = (tier: WaitlistTier, submit: boolean) => {
-    writeDraft({ tier, kind, contact, note, submit });
-    const back = new URL(window.location.href);
-    back.searchParams.set("waitlist", tier);
-    back.hash = "pricing";
-    window.location.assign(loginUrl(back.toString()));
-  };
-
-  const submit = async (tier: WaitlistTier, k = kind, c = contact, n = note) => {
-    if (!user) { signInThenJoin(tier, true); return; }
-    setBusy(true); setError(null);
-    const r = await joinWaitlist(tier, k, c, n);
-    setBusy(false);
-    if ("error" in r) {
-      if (r.status === 401) { signInThenJoin(tier, true); return; }
-      setError(r.error); return;
-    }
-    writeDraft(null);
-    setUser({ ...user, waitlist: r.waitlist });
-    track("waitlist_join", tier);
-    setOpen(null); setJustJoined(tier);
-  };
-
-  const leave = async () => {
-    if (!user || !waitlist) return;
-    if (!window.confirm("Leave the waitlist? Your tier choice is removed; you can join again any time.")) return;
-    if (await leaveWaitlist()) { setUser({ ...user, waitlist: null }); setJustJoined(null); }
-  };
-
-  // Back from sign-in (or a link straight to a tier): ?waitlist=pro opens the form on
-  // that tier, or completes the join the person already asked for before signing in.
   useEffect(() => { captureCampaign(); }, []);
 
-  useEffect(() => {
-    if (loading || handled.current) return;
-    handled.current = true;
-    const url = new URL(window.location.href);
-    const tier = url.searchParams.get("waitlist");
-    if (!isWaitlistTier(tier)) return;
-    url.searchParams.delete("waitlist");
-    window.history.replaceState(null, "", url.pathname + url.search + (url.hash || "#pricing"));
-    const draft = readDraft();
-    const k = draft?.tier === tier ? draft.kind : "email";
-    const c = draft?.tier === tier ? draft.contact : "";
-    const n = draft?.tier === tier ? draft.note : "";
-    setKind(k); setContact(c); setNote(n);
-    if (user && draft?.submit && draft.tier === tier) { void submit(tier, k, c, n); return; }
-    openFor(tier);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading]);
+  const current = user && user.plan !== "free" ? user.plan : null;
+
+  const go = (id: TierId) => {
+    track("checkout_open", `${id}:${period}`);
+    const dest = checkoutUrl(id, period);
+    window.location.assign(user ? dest : loginUrl(dest));
+  };
 
   const cta = (id: TierId) => {
     if (id === "free") return <Link href="/analyze" className="btn-ghost w-full">Start free</Link>;
-    const tier = id as WaitlistTier;
-    const mine = waitlist?.tier === tier;
-    const label = mine ? (waitlist?.activated_at ? "Active on your account" : "On the waitlist") : waitlist ? `Switch to ${cap(tier)}` : "Join the waitlist";
+    if (current === id) {
+      return <a href={`${ACCOUNTS_URL}/account#billing`} className="btn-ghost w-full !border-emerald-500/40 !text-emerald-300">✓ Your plan: manage</a>;
+    }
+    const label = id === "enterprise" ? "Talk to us" : current ? `Switch to ${id === "pro" ? "Pro" : "Business"}` : `Get ${id === "pro" ? "Pro" : "Business"}`;
     return (
-      <button type="button" onClick={() => openFor(tier)} disabled={busy}
-        className={mine ? "btn-ghost w-full !border-emerald-500/40 !text-emerald-300" : "btn w-full"}
-        aria-pressed={mine}>
-        {mine ? "✓ " : ""}{label}
+      <button type="button" onClick={() => go(id)} disabled={loading} className={id === "enterprise" ? "btn-ghost w-full" : "btn w-full"}>
+        {label}
       </button>
+    );
+  };
+
+  const Price = ({ id }: { id: TierId }) => {
+    const t = TIERS.find((x) => x.id === id)!;
+    const note = perMonthNote(t, period);
+    return (
+      <>
+        <div className="text-sm font-normal text-brand">{priceLabel(t, period)}</div>
+        {note && <div className="text-xs font-normal text-muted">{note}</div>}
+      </>
     );
   };
 
@@ -118,13 +60,25 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
 
   return (
     <section id="pricing" className="scroll-mt-24">
-      <Heading className={heading === "h1" ? "text-2xl font-bold text-white" : "text-sm font-semibold uppercase tracking-wide text-muted"}>
-        {heading === "h1" ? "Plans and waitlist" : "Plans"}
-      </Heading>
-      <p className="mt-1 max-w-3xl text-sm text-muted">
-        The score stays free and identical for everyone. Paid tiers buy the pipes and the depth: API keys, the hosted MCP server at
-        scale, the Tools page, deeper data and alerts. They are not live yet. Pick the one you want and it is switched on for you at launch.
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <Heading className={heading === "h1" ? "text-2xl font-bold text-white" : "text-sm font-semibold uppercase tracking-wide text-muted"}>
+            Plans
+          </Heading>
+          <p className="mt-1 max-w-3xl text-sm text-muted">
+            The score stays free and identical for everyone. Paid plans buy the pipes and the depth: API keys with monthly quotas,
+            the hosted MCP server at scale, the Tools page, deeper data and alerts.
+          </p>
+        </div>
+        <div className="inline-flex rounded-lg border border-edge p-0.5 text-sm" role="group" aria-label="Billing period">
+          {(["month", "year"] as Period[]).map((p) => (
+            <button key={p} type="button" onClick={() => setPeriod(p)} aria-pressed={period === p}
+              className={`rounded-md px-3 py-1.5 ${period === p ? "bg-brand/15 text-white" : "text-muted hover:text-white"}`}>
+              {p === "month" ? "Monthly" : "Yearly, 2 months free"}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* phones and tablets: a card per tier */}
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:hidden">
@@ -132,7 +86,7 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
           <div key={t.id} className={`card flex flex-col ${t.id === "pro" ? "border-brand/50" : ""}`}>
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="text-lg font-semibold text-white">{t.name}</h3>
-              <span className="text-sm text-brand">{t.price}</span>
+              <div className="text-right"><Price id={t.id} /></div>
             </div>
             <div className="text-sm text-muted">{t.tagline}</div>
             <div className="mt-1 text-xs text-muted">For: {t.audience}</div>
@@ -158,7 +112,7 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
               {TIERS.map((t) => (
                 <th key={t.id} className={`w-[19%] p-4 text-left ${t.id === "pro" ? "bg-brand/5" : ""}`}>
                   <div className="text-lg font-semibold text-white">{t.name}</div>
-                  <div className="text-sm font-normal text-brand">{t.price}</div>
+                  <Price id={t.id} />
                   <div className="mt-1 text-xs font-normal text-muted">{t.tagline}</div>
                   <div className="mt-3 font-normal">{cta(t.id)}</div>
                 </th>
@@ -182,73 +136,9 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
       </div>
 
       <p className="mt-3 text-xs text-muted">
-        Planned allowances; they may change before launch. Everything on DYOR is free until the tiers launch, and joining the
-        waitlist costs nothing and commits you to nothing. Your choice is noted on your CryptoOpsec account so the plan can be
-        switched on at launch; nothing is charged until you decide to pay.
+        Pay by card (renews automatically, cancel any time) or with USDC or USDT on Base, Arbitrum, Ethereum or Solana (a fixed
+        period, no renewal). Checkout is on your CryptoOpsec account; signing in is a wallet signature, no email needed.
       </p>
-
-      {/* status: on the waitlist, or just joined */}
-      {waitlist && !open && (
-        <div className="card mt-4 border-emerald-500/30 bg-emerald-500/5 text-sm">
-          <div className="text-white">
-            {waitlist.activated_at
-              ? `Your ${cap(waitlist.tier)} plan is active on your account.`
-              : `You are on the ${cap(waitlist.tier)} waitlist since ${day(waitlist.created_at)}.`}
-            {justJoined && !waitlist.activated_at && <span className="ml-1 text-emerald-300">Noted, thank you.</span>}
-          </div>
-          <div className="mt-1 text-muted">
-            {waitlist.contact ? `The launch notice goes ${CONTACT_KINDS.find((k) => k.id === waitlist.contact_kind)?.via ?? "to"} ${waitlist.contact}. ` : "No contact given; you will see it here and on your account page. "}
-            {!waitlist.activated_at && "The plan is switched on for this account at launch."}
-          </div>
-          {!waitlist.activated_at && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" className="btn-ghost" onClick={() => openFor(waitlist.tier)}>Change</button>
-              <button type="button" className="btn-ghost !text-rose-300" onClick={leave}>Leave the waitlist</button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* the form */}
-      {open && (
-        <form ref={form} className="card mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); void submit(open); }}>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-semibold text-white">{waitlist ? "Change your request" : `Join the ${cap(open)} waitlist`}</h3>
-            <span className="text-xs text-muted">{tierById(open)?.tagline}</span>
-          </div>
-          <label className="block text-sm text-muted">
-            Tier
-            <select className="select mt-1 w-full sm:w-full" value={open} onChange={(e) => setOpen(e.target.value as WaitlistTier)}>
-              {PAID_TIERS.map((t) => <option key={t.id} value={t.id}>{t.name}, {t.price.toLowerCase()}: {t.tagline.toLowerCase()}</option>)}
-            </select>
-          </label>
-          <div className="text-sm text-muted">
-            <div>Where to send the launch notice (optional)</div>
-            <div className="mt-1 grid gap-2 sm:grid-cols-[11rem_1fr]">
-              <select className="select w-full sm:w-full" aria-label="Channel" value={kind} onChange={(e) => setKind(e.target.value as ContactKind)}>
-                {CONTACT_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
-              </select>
-              <input className="input" aria-label="Address or handle" value={contact} onChange={(e) => setContact(e.target.value)} maxLength={120}
-                placeholder={CONTACT_KINDS.find((k) => k.id === kind)?.placeholder} autoComplete="off" spellCheck={false}
-                inputMode={kind === "email" ? "email" : "text"} />
-            </div>
-          </div>
-          <label className="block text-sm text-muted">
-            What would you use it for? (optional, lets us know what else we should build for you)
-            <textarea className="input mt-1 min-h-[4.5rem]" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={3} />
-          </label>
-          {!user && !loading && (
-            <p className="text-xs text-muted">You will sign in with a wallet first (a signature, no transaction, no email) and land back here.</p>
-          )}
-          {error && <p className="text-sm text-rose-300" role="alert">{error}</p>}
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" className="btn" disabled={busy}>
-              {busy ? "Saving..." : user ? (waitlist ? "Save changes" : "Join the waitlist") : "Sign in and join"}
-            </button>
-            <button type="button" className="btn-ghost" onClick={() => { setOpen(null); setError(null); }}>Cancel</button>
-          </div>
-        </form>
-      )}
     </section>
   );
 }

@@ -28,6 +28,9 @@ def _isolate_store_and_cache(tmp_path, monkeypatch):
     from dyor.reference import clear_distribution_cache
 
     monkeypatch.setattr(_db, "DEFAULT_DB_PATH", tmp_path / "data" / "dyor.duckdb")
+    # Plan metering: off unless a test turns it on, and never the real usage file.
+    monkeypatch.setenv("DYOR_METERING", "0")
+    monkeypatch.setenv("DYOR_USAGE_DB", str(tmp_path / "data" / "usage.sqlite"))
     monkeypatch.setattr(_base, "PROJECT_ROOT", tmp_path)
     monkeypatch.setattr(_san, "PROJECT_ROOT", tmp_path)
     clear_distribution_cache()
