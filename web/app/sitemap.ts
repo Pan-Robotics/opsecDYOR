@@ -21,6 +21,7 @@ const STATIC: { path: string; priority: number; changeFrequency: MetadataRoute.S
   { path: "/tools", priority: 0.6, changeFrequency: "monthly" },
   { path: "/narratives", priority: 0.6, changeFrequency: "daily" },
   { path: "/pricing", priority: 0.7, changeFrequency: "monthly" },
+  { path: "/privacy", priority: 0.2, changeFrequency: "yearly" },
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

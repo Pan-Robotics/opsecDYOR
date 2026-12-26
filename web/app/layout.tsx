@@ -4,6 +4,7 @@ import Link from "next/link";
 import localFont from "next/font/local";
 import Nav from "@/components/Nav";
 import Analytics from "@/components/Analytics";
+import AdConsent, { PrivacyChoices } from "@/components/AdConsent";
 import { Suspense } from "react";
 import { AppStateProvider } from "@/components/AppState";
 import { SITE, jsonLd, orgJsonLd, websiteJsonLd } from "@/lib/seo";
@@ -76,17 +77,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppStateProvider>
           <Nav />
           <Suspense fallback={null}><Analytics /></Suspense>
+          <AdConsent />
           <main id="main" className="mx-auto max-w-6xl px-4 py-5 sm:py-8">{children}</main>
           <footer className="mx-auto max-w-6xl px-4 py-8 text-xs text-muted sm:py-10">
             <nav aria-label="Footer" className="mb-4 flex flex-wrap gap-x-4 gap-y-2.5">
               {FOOTER_LINKS.map(([href, label]) => (
                 <Link key={href} href={href} className="hover:text-white">{label}</Link>
               ))}
+              <Link href="/privacy" className="hover:text-white">Privacy</Link>
+              <PrivacyChoices />
             </nav>
             <p>
               DYOR by{" "}
               <a href={SITE.orgUrl} className="text-brand hover:text-brand2">CryptoOpsec</a>. Scores are a research aid, not
-              investment advice. Visits are counted without cookies, and Global Privacy Control is respected.
+              investment advice. Visits are counted without cookies; X&apos;s ad pixel loads only if you allow it, and Global
+              Privacy Control is respected.
             </p>
           </footer>
         </AppStateProvider>
