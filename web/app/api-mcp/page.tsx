@@ -80,10 +80,10 @@ function CopyButton({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
-      onClick={() => { track("copy", text.split(/\s+/).slice(0, 3).join(" ").slice(0, 40)); navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1200); }}
+      onClick={() => { track("Copy", text.split(/\s+/).slice(0, 3).join(" ").slice(0, 40)); navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1200); }}
       className="rounded-md border border-edge bg-panel2 px-2 py-1 text-xs text-muted hover:text-white"
     >
-      {done ? "copied ✓" : "copy"}
+      {done ? "Copied" : "Copy"}
     </button>
   );
 }
@@ -91,7 +91,7 @@ function CopyButton({ text }: { text: string }) {
 function Code({ children, label }: { children: string; label?: string }) {
   return (
     <div className="relative">
-      {label && <div className="mb-1 text-xs uppercase tracking-wide text-muted">{label}</div>}
+      {label && <div className="mb-1 text-xs font-medium text-muted">{label}</div>}
       <div className="group relative">
         <pre className="scroll-x max-w-full rounded-lg border border-edge bg-[#0b0e14] p-3 pr-16 text-xs leading-relaxed text-sky-100">
           <code>{children}</code>
@@ -146,7 +146,7 @@ export default function ApiMcpPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold text-white">🔌 API &amp; MCP</h1>
+        <h1 className="text-2xl font-semibold text-white sm:text-3xl">API &amp; MCP</h1>
         <p className="mt-1 max-w-3xl text-muted">
           Everything in DYOR is available programmatically: call the <b className="text-white">REST API</b> from
           any script or frontend, or plug the <b className="text-white">MCP server</b> into an AI agent
@@ -199,7 +199,7 @@ export default function ApiMcpPage() {
           The agent calls the tools and reasons over the results.
         </p>
 
-        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-brand">Hosted (recommended)</div>
+        <h3 className="mb-2 text-sm font-semibold text-white">Hosted (recommended)</h3>
         <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           <Code label="Claude Code, one line">{hostedAdd}</Code>
           <Code label="Claude Desktop / stdio-only clients (mcp-remote bridge)">{hostedConfig}</Code>
@@ -211,7 +211,7 @@ export default function ApiMcpPage() {
           <li>With a key: add it to the URL, <code className="text-sky-300">{MCP_URL}?key=cos_…</code>, or send <code className="text-sky-300">Authorization: Bearer cos_…</code>. Calls then count against your plan. <a href={`${ACCOUNTS}/account#keys`} className="text-brand hover:text-brand2">Create a key</a>.</li>
         </ul>
 
-        <div className="mt-5 mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Or self-host (local stdio)</div>
+        <h3 className="mt-6 mb-2 text-sm font-semibold text-white">Or run it yourself (local stdio)</h3>
         <div className="grid min-w-0 gap-4 lg:grid-cols-2">
           <Code label="claude_desktop_config.json">{localConfig}</Code>
           <div className="text-sm text-muted">
@@ -242,7 +242,7 @@ export default function ApiMcpPage() {
         {!restErr && !groups && <div className="card"><Spinner label="loading schema..." /></div>}
         {groups?.map((g) => (
           <div key={g.group} className="card">
-            <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">{g.group}</h3>
+            <h3 className="mb-2 text-sm font-semibold text-white">{g.group}</h3>
             <div className="space-y-2">
               {g.rows.map((e) => (
                 <div key={`${e.method} ${e.path}`} className="border-t border-edge pt-2 first:border-0 first:pt-0">

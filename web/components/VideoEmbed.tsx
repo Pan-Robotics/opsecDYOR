@@ -1,6 +1,7 @@
 "use client";
 import { track } from "@/lib/analytics";
 import { useState } from "react";
+import { Play } from "lucide-react";
 
 // A YouTube embed that costs nothing until it is played: the poster frame and a
 // play button are plain HTML, and the player iframe (privacy-enhanced domain, no
@@ -40,9 +41,8 @@ export default function VideoEmbed({ id, title, by }: { id: string; title: strin
               decoding="async"
               className="h-full w-full object-cover transition group-hover:scale-[1.02]"
             />
-            <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-bg/80 via-transparent to-transparent" />
-            <span aria-hidden className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-brand pl-1 text-xl text-[#04101b] shadow-lg transition group-hover:bg-brand2">
-              ▶
+            <span aria-hidden className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-brand text-[#04101b] transition group-hover:bg-brand2">
+              <Play className="ml-0.5 h-6 w-6" fill="currentColor" strokeWidth={0} />
             </span>
           </button>
         )}

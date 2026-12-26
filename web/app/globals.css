@@ -12,17 +12,20 @@ html {
 }
 
 body {
-  background: radial-gradient(1100px 550px at 75% -10%, #16314a 0%, transparent 60%), #050f19;
+  background: #050f19;
   color: #e6eaf3;
   overflow-x: clip; /* a stray wide element never gives the whole page a sideways scroll */
 }
 
 @layer base {
-  /* Major headings use the Orbitron display face (matches cryptoopsec.com). */
-  h1, h2 {
-    font-family: var(--font-orbitron), "Orbitron", ui-sans-serif, system-ui, sans-serif;
-    letter-spacing: 0.01em;
+  /* Headings share the text face; size and weight carry the hierarchy. */
+  h1, h2, h3 {
+    letter-spacing: -0.011em;
     text-wrap: balance;
+  }
+  /* Figures line up in columns wherever numbers are compared. */
+  table, .tabular {
+    font-variant-numeric: tabular-nums;
   }
   /* Inline code often carries URLs and ids: let it break rather than push the layout. */
   code {
@@ -46,6 +49,14 @@ body {
 }
 
 @layer components {
+  /* The CryptoOpsec and DYOR wordmarks: the text face at its heaviest, as in the brand artwork. */
+  .wordmark {
+    @apply font-bold tracking-tight;
+  }
+  /* A section heading: a real heading at a readable size, not a small-caps label. */
+  .section-title {
+    @apply text-xl font-semibold text-white sm:text-2xl;
+  }
   .card {
     @apply min-w-0 rounded-xl border border-edge bg-panel p-4 sm:p-5;
   }

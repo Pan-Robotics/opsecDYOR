@@ -42,7 +42,7 @@ export default function UserMenu() {
         aria-expanded={open}
         className="inline-flex min-h-[2rem] max-w-[11rem] items-center gap-2 rounded-lg border border-edge bg-panel2 px-3 text-xs text-white hover:border-brand/50"
       >
-        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand to-brand2 text-[10px] font-bold text-[#04101b]">
+        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brand text-[10px] font-bold text-[#04101b]">
           {user.handle.replace(/^wallet-/, "").slice(0, 1).toUpperCase()}
         </span>
         <span className="truncate">{label}</span>

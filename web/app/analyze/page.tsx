@@ -13,7 +13,7 @@ export default function AnalyzePage() {
     <div className="space-y-6">
       {/* server-rendered: the page's heading and purpose are in the HTML a crawler reads */}
       <div>
-        <h1 className="text-2xl font-bold text-white">🔍 Analyze a token</h1>
+        <h1 className="text-2xl font-semibold text-white sm:text-3xl">Analyze a token</h1>
         <p className="mt-1 text-muted">
           Search by <b className="text-white">name</b> (Aave), <b className="text-white">symbol</b> (UNI),
           or <b className="text-white">contract address</b>; an address resolves the unified token across all its chains.
@@ -141,7 +141,7 @@ function AnalyzeInner() {
           <GatedTokenReport a={result} />
           <div className="card">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-semibold text-white">🧠 Analyst memo</h3>
+              <h3 className="font-semibold text-white">Analyst memo</h3>
               {!memo && (
                 <button onClick={loadMemo} disabled={memoLoading} className="btn">
                   {memoLoading ? "Writing..." : "Generate memo"}

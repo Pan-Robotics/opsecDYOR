@@ -1,4 +1,5 @@
 import type { Score } from "@/lib/api";
+import { TriangleAlert } from "lucide-react";
 
 const TIER_COLOR: Record<string, string> = {
   A: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
@@ -51,7 +52,7 @@ export function fmtNum(v: number | null | undefined) {
 export function Stat({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
   return (
     <div className="card !p-4">
-      <div className="text-xs uppercase tracking-wide text-muted">{label}</div>
+      <div className="text-xs text-muted">{label}</div>
       <div className="mt-1 text-xl font-semibold text-white">{value}</div>
       {sub && <div className="mt-0.5 text-xs text-muted">{sub}</div>}
     </div>
@@ -89,6 +90,16 @@ export function Spinner({ label }: { label?: string }) {
     <div className="flex items-center gap-3 text-muted">
       <span className="h-4 w-4 animate-spin rounded-full border-2 border-edge border-t-brand" />
       {label ?? "Loading..."}
+    </div>
+  );
+}
+
+// An advisory: amber, with the warning icon so it reads as a caution without colour alone.
+export function Warning({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`flex gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200 ${className}`}>
+      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-label="Warning" role="img" />
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

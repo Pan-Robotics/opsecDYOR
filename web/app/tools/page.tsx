@@ -2,7 +2,7 @@
 import { track } from "@/lib/analytics";
 import { useState } from "react";
 import { api, type BacktestResult, type BarbellResult, type PortfolioResult } from "@/lib/api";
-import { fmt, Spinner, TierBadge } from "@/components/ui";
+import { fmt, Spinner, TierBadge, Warning } from "@/components/ui";
 import TokenLink from "@/components/TokenLink";
 import { useStickyState } from "@/components/AppState";
 
@@ -10,7 +10,7 @@ export default function ToolsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold text-white">🧪 Tools</h1>
+        <h1 className="text-2xl font-semibold text-white sm:text-3xl">Tools</h1>
         <p className="mt-1 text-muted">Portfolio scoring, the Barbell builder, and a tier backtest. Research aids, not advice.</p>
       </div>
       <PortfolioTool />
@@ -38,7 +38,7 @@ function PortfolioTool() {
 
   return (
     <section className="card space-y-3">
-      <h2 className="font-semibold text-white">📦 Portfolio scorer</h2>
+      <h2 className="font-semibold text-white">Portfolio scorer</h2>
       <p className="text-sm text-muted">Enter holdings (names/symbols/addresses, comma or newline separated).</p>
       <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} className="input" />
       <button onClick={run} disabled={loading} className="btn">{loading ? "Scoring..." : "Score portfolio"}</button>
@@ -51,7 +51,7 @@ function PortfolioTool() {
             <div><span className="text-muted">Tiers</span> <b className="text-white">{Object.entries(res.tier_distribution).map(([t, n]) => `${t}:${n}`).join(" ") || "n/a"}</b></div>
             <div><span className="text-muted">Classes</span> <b className="text-white">{Object.entries(res.class_exposure).map(([c, n]) => `${c}:${n}`).join(" ") || "n/a"}</b></div>
           </div>
-          {res.notes.map((n) => <div key={n} className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-sm text-amber-200">⚠ {n}</div>)}
+          {res.notes.map((n) => <Warning key={n}>{n}</Warning>)}
           <div className="scroll-x"><table className="w-full text-sm">
             <thead className="text-left text-xs uppercase text-muted"><tr className="border-b border-edge"><th className="p-2">Holding</th><th className="p-2">Class</th><th className="p-2">Score</th><th className="p-2">Tier</th></tr></thead>
             <tbody>
@@ -89,7 +89,7 @@ function BarbellTool() {
 
   return (
     <section className="card space-y-3">
-      <h2 className="font-semibold text-white">🏋️ Barbell builder</h2>
+      <h2 className="font-semibold text-white">Barbell builder</h2>
       <p className="text-sm text-muted">A BTC monetary anchor + top-N ungated, A/B-tier satellites from the saved universe.</p>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-muted">Satellites</span>
@@ -104,7 +104,7 @@ function BarbellTool() {
           <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
             <b className="text-white">Anchor:</b> <TokenLink token={res.anchor.token} />, {res.anchor.tier} (score {fmt(res.anchor.score)})
           </div>
-          <div className="text-xs uppercase text-muted">Satellites</div>
+          <div className="text-xs font-medium text-white">Satellites</div>
           {res.satellites.map((s) => (
             <div key={s.token} className="flex items-center justify-between rounded-lg border border-edge bg-panel2 px-3 py-2 text-sm">
               <span><TokenLink token={s.token} /> <span className="text-muted">({s.class})</span></span>
@@ -133,7 +133,7 @@ function BacktestTool() {
 
   return (
     <section className="card space-y-3">
-      <h2 className="font-semibold text-white">⏮️ Tier backtest</h2>
+      <h2 className="font-semibold text-white">Tier backtest</h2>
       <p className="text-sm text-muted">Per-tier forward return from your persisted runs. Small/noisy until <code>dyor refresh</code> runs accumulate.</p>
       <button onClick={run} disabled={loading} className="btn">{loading ? "Running..." : "Run backtest"}</button>
       {loading && <Spinner />}

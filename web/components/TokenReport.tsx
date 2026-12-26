@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { Analysis, ExplainFeature, ExplainGateRule } from "@/lib/api";
 import ShareBar from "./ShareBar";
 import CompareLink from "./CompareLink";
-import { ClassBadge, DomainBars, fmt, fmtNum, fmtUsd, ScoreBar, Stat, TierBadge, tierColor } from "./ui";
+import { ClassBadge, DomainBars, fmt, fmtNum, fmtUsd, ScoreBar, TierBadge, tierColor, Warning } from "./ui";
+import { ShieldAlert, ShieldCheck } from "lucide-react";
 import TokenLink from "./TokenLink";
 import PriceChart from "./PriceChart";
 
@@ -219,10 +220,10 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
               <span className="text-muted">{r.symbol}</span>
               {rec.class && <ClassBadge label={rec.class.label} />}
               {rec.contract_verified && (
-                <span className="pill border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">✓ verified</span>
+                <span className="pill border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" aria-hidden />verified</span>
               )}
               {rec.audited === true && (
-                <span className="pill border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">✓ audited</span>
+                <span className="pill border border-emerald-500/30 bg-emerald-500/10 text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" aria-hidden />audited</span>
               )}
               {rec.audited === false && (
                 <span className="pill border border-rose-500/30 bg-rose-500/10 text-rose-300" title="DefiLlama has no audit on record for this protocol">no audit on record</span>
@@ -247,7 +248,7 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
                 <>. <Link href={`/analyze?q=${encodeURIComponent(r.gecko_id)}`} className="text-brand hover:text-brand2">Run a live analysis</Link></>
               )}
             </div>
-            {rec.class && <div className="mt-2 max-w-xl text-sm text-muted">🏷️ {rec.class.description}</div>}
+            {rec.class && <div className="mt-2 max-w-xl text-sm text-muted">{rec.class.description}</div>}
           </div>
           {s && (
             <div className="w-full sm:w-auto sm:text-right">
@@ -288,14 +289,13 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
               </div>
             )}
             {s.flags.length > 0 && s.gates_applied !== false && (
-              <div className="mt-4 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
-                <b>Gate flags:</b> {s.flags.join(", ")}. These capped or zeroed the score (see the gate table below).
+              <div className="mt-4 flex gap-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                <div><b>Gate flags:</b> {s.flags.join(", ")}. These capped or zeroed the score (see the gate table below).</div>
               </div>
             )}
             {s.advisories.map((adv) => (
-              <div key={adv} className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
-                ⚠ {adv}
-              </div>
+              <Warning key={adv} className="mt-2">{adv}</Warning>
             ))}
           </>
         )}
@@ -303,16 +303,16 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
 
       {/* market snapshot */}
       {m && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="Price" value={m.price ? `$${m.price < 1 ? m.price.toPrecision(3) : m.price.toLocaleString()}` : "n/a"} />
-          <Stat label="Market cap" value={fmtUsd(m.market_cap)} />
-          <Stat label="FDV" value={fmtUsd(m.fdv)} />
-          <Stat label="24h volume" value={fmtUsd(m.volume_24h)} />
-          <Stat label="24h change" value={m.price_change_24h_pct === null ? "n/a" : `${m.price_change_24h_pct > 0 ? "+" : ""}${m.price_change_24h_pct.toFixed(1)}%`} />
-          <Stat label="From ATH" value={m.ath_change_pct === null ? "n/a" : `${m.ath_change_pct.toFixed(0)}%`} />
-          <Stat label="Circulating" value={fmtNum(m.circulating_supply)} />
-          <Stat label="Total supply" value={fmtNum(m.total_supply)} />
-        </div>
+        <dl className="card grid grid-cols-2 gap-px overflow-hidden !p-0 bg-edge sm:grid-cols-4">
+          <Fig label="Price" value={m.price ? `$${m.price < 1 ? m.price.toPrecision(3) : m.price.toLocaleString()}` : "n/a"} />
+          <Fig label="Market cap" value={fmtUsd(m.market_cap)} />
+          <Fig label="FDV" value={fmtUsd(m.fdv)} />
+          <Fig label="24h volume" value={fmtUsd(m.volume_24h)} />
+          <Fig label="24h change" value={m.price_change_24h_pct === null ? "n/a" : `${m.price_change_24h_pct > 0 ? "+" : ""}${m.price_change_24h_pct.toFixed(1)}%`} />
+          <Fig label="From ATH" value={m.ath_change_pct === null ? "n/a" : `${m.ath_change_pct.toFixed(0)}%`} />
+          <Fig label="Circulating" value={fmtNum(m.circulating_supply)} />
+          <Fig label="Total supply" value={fmtNum(m.total_supply)} />
+        </dl>
       )}
 
       {/* price chart */}
@@ -331,9 +331,11 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
         {/* cross-chain + resources */}
         <div className="card">
           <h3 className="mb-3 font-semibold text-white">Cross-chain &amp; resources</h3>
-          <div className="text-sm text-muted">
-            Present on <span className="text-white">{r.chains.length}</span> chain(s).
-          </div>
+          {r.chains.length > 0 && (
+            <div className="text-sm text-muted">
+              On <span className="text-white">{r.chains.length}</span> {r.chains.length === 1 ? "chain" : "chains"}.
+            </div>
+          )}
           <div className="mt-2 flex flex-wrap gap-2">
             {Object.entries(r.explorers).filter(([, url]) => safeHref(url)).map(([chain, url]) => (
               <a key={chain} href={url} target="_blank" rel="noreferrer"
@@ -343,17 +345,17 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
             ))}
           </div>
           <div className="mt-4">
-            <div className="mb-1 text-xs uppercase text-muted">Links</div>
+            <div className="mb-1.5 text-xs font-medium text-white">Links</div>
             <div className="flex flex-wrap gap-2 text-sm">
               {([
-                ["🌐 Website", r.links.homepage],
-                ["𝕏 / Twitter", r.links.twitter],
-                ["💻 GitHub", r.links.github],
-                ["💬 Discord", r.links.discord],
-                ["✈️ Telegram", r.links.telegram],
-                ["👽 Reddit", r.links.reddit],
-                ["📄 Whitepaper", r.links.whitepaper],
-                ["🦎 CoinGecko", r.coingecko_url],
+                ["Website", r.links.homepage],
+                ["X", r.links.twitter],
+                ["GitHub", r.links.github],
+                ["Discord", r.links.discord],
+                ["Telegram", r.links.telegram],
+                ["Reddit", r.links.reddit],
+                ["Whitepaper", r.links.whitepaper],
+                ["CoinGecko", r.coingecko_url],
               ] as [string, string | null | undefined][])
                 .map(([label, url]) => [label, safeHref(url)] as [string, string | null])
                 .filter(([, url]) => url)
@@ -367,7 +369,7 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
           </div>
           {rec.vc.num_backers !== null && (
             <div className="mt-4 text-sm text-muted">
-              🏦 VC backers: <span className="text-white">{rec.vc.num_backers}</span>
+              VC backers: <span className="text-white">{rec.vc.num_backers}</span>
               {rec.vc.had_public_sale ? ", had public sale" : ""}
             </div>
           )}
@@ -379,13 +381,13 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
         <div className="card">
           <h3 className="font-semibold text-white">Data sources</h3>
           <p className="mt-1 text-xs text-muted">What each source supplied for this token, with a link to its own page so every figure below can be checked at the source.</p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="mt-3 grid gap-x-8 sm:grid-cols-2">
             {feedKeys.map((k) => {
               const st = feeds[k];
               const meta = FEED_STATUS[st] ?? { dot: "bg-slate-500", label: st, meaning: "" };
               const url = safeHref(sources[k]);
               return (
-                <div key={k} className="flex items-start gap-2 rounded-lg border border-edge bg-panel2 px-3 py-2 text-sm">
+                <div key={k} className="flex items-start gap-2 border-t border-edge/60 py-2 text-sm">
                   <span className={`mt-1.5 inline-block h-2 w-2 shrink-0 rounded-full ${meta.dot}`} title={meta.label} />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -403,7 +405,7 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
               );
             })}
           </div>
-          <div className="mt-3 text-xs uppercase text-muted">Key</div>
+          <div className="mt-4 text-xs font-medium text-white">Key</div>
           <dl className="mt-1 grid gap-1 text-xs text-muted sm:grid-cols-2">
             {Object.entries(FEED_STATUS).map(([k, v]) => (
               <div key={k} className="flex items-start gap-2">
@@ -575,7 +577,7 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
               return (
                 <div key={p.token} className={`flex items-center gap-3 rounded-lg px-2 py-1 ${me ? "bg-panel2" : ""}`}>
                   <div className="w-28 shrink-0 truncate text-sm sm:w-40">
-                    {me ? <span className="text-white">⭐ {p.token}</span> : <TokenLink token={p.token} />}
+                    {me ? <span className="font-semibold text-white">{p.token} <span className="font-normal text-muted">(this token)</span></span> : <TokenLink token={p.token} />}
                   </div>
                   <div className="flex-1"><ScoreBar value={p.final_score} /></div>
                   <div className="w-12 text-right text-sm tabular-nums">{fmt(p.final_score)}</div>
@@ -586,6 +588,16 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// One figure in the market panel: the panel's 1px gaps over the edge colour draw the rules.
+function Fig({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="bg-panel px-4 py-3">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="tabular mt-0.5 text-lg font-semibold text-white">{value}</dd>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 import { track } from "@/lib/analytics";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Check as CheckIcon } from "lucide-react";
 import { ACCOUNTS_URL, captureCampaign, loginUrl, useAccount } from "@/lib/account";
 import { ROWS, TIERS, perMonthNote, priceLabel, type Period, type TierId } from "@/lib/tiers";
 
@@ -11,7 +12,7 @@ import { ROWS, TIERS, perMonthNote, priceLabel, type Period, type TierId } from 
 //
 // Layout: one card per tier up to the lg breakpoint, the comparison table above it.
 
-const Check = () => <span className="text-emerald-300" aria-label="Included">✓</span>;
+const Check = () => <CheckIcon className="h-4 w-4 text-emerald-300" strokeWidth={2.25} aria-label="Included" role="img" />;
 const Cell = ({ v }: { v: string | boolean }) =>
   v === true ? <Check /> : v === false ? <span className="text-muted">No</span> : <span>{v}</span>;
 
@@ -35,7 +36,7 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
   const cta = (id: TierId) => {
     if (id === "free") return <Link href="/analyze" className="btn-ghost w-full">Start free</Link>;
     if (current === id) {
-      return <a href={`${ACCOUNTS_URL}/account#billing`} className="btn-ghost w-full !border-emerald-500/40 !text-emerald-300">✓ Your plan: manage</a>;
+      return <a href={`${ACCOUNTS_URL}/account#billing`} className="btn-ghost w-full !border-emerald-500/40 !text-emerald-300">Manage your plan</a>;
     }
     const label = id === "enterprise" ? "Talk to us" : current ? `Switch to ${id === "pro" ? "Pro" : "Business"}` : `Get ${id === "pro" ? "Pro" : "Business"}`;
     return (
@@ -62,12 +63,12 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
     <section id="pricing" className="scroll-mt-24">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Heading className={heading === "h1" ? "text-2xl font-bold text-white" : "text-sm font-semibold uppercase tracking-wide text-muted"}>
+          <Heading className={heading === "h1" ? "text-2xl font-semibold text-white sm:text-3xl" : "section-title"}>
             Plans
           </Heading>
-          <p className="mt-1 max-w-3xl text-sm text-muted">
-            The score stays free and identical for everyone. Paid plans buy the pipes and the depth: API keys with monthly quotas,
-            the hosted MCP server at scale, the Tools page, deeper data and alerts.
+          <p className="mt-2 max-w-2xl text-sm text-muted">
+            The score is free and the same for everyone. Paid plans add API keys with monthly quotas, agent access at volume,
+            the Tools page, deeper data and alerts.
           </p>
         </div>
         <div className="inline-flex rounded-lg border border-edge p-0.5 text-sm" role="group" aria-label="Billing period">
@@ -108,7 +109,7 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-edge align-top">
-              <th className="p-4 text-left text-xs font-semibold uppercase tracking-wide text-muted">What you get</th>
+              <th className="p-4 text-left align-bottom text-sm font-medium text-muted">Compare plans</th>
               {TIERS.map((t) => (
                 <th key={t.id} className={`w-[19%] p-4 text-left ${t.id === "pro" ? "bg-brand/5" : ""}`}>
                   <div className="text-lg font-semibold text-white">{t.name}</div>

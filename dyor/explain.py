@@ -32,7 +32,7 @@ from dyor.scoring.gate import OPEN_DATA_ACTIVE
 
 # Features that need a keyed / paid source even when the feed itself is on.
 FEATURE_GATED: dict[str, str] = {
-    "social_trend": "Santiment social volume needs DYOR_SANTIMENT_API_KEY",
+    "social_trend": "social volume is a paid Santiment metric, not on the free tier DYOR uses",
     "unlock_overhang": "no vesting schedule on DefiLlama's unlocks dataset for this token",
     "unlock_pct_of_volume": "no vesting schedule on DefiLlama's unlocks dataset for this token",
     "watchlist_growth": "needs a stored run about four weeks old to compare against",

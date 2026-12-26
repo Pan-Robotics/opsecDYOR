@@ -11,8 +11,7 @@ import { SITE, jsonLd, orgJsonLd, websiteJsonLd } from "@/lib/seo";
 // Self-hosted variable fonts (latin subsets, SIL OFL — see app/fonts/LICENSE.txt):
 // no render-blocking third-party stylesheet, no request to Google from the
 // visitor's browser, and a build that needs no network.
-const inter = localFont({ src: "./fonts/inter-latin.woff2", weight: "300 700", variable: "--font-inter", display: "swap" });
-const orbitron = localFont({ src: "./fonts/orbitron-latin.woff2", weight: "400 900", variable: "--font-orbitron", display: "swap" });
+const plex = localFont({ src: "./fonts/plex-sans-latin.woff2", weight: "100 700", variable: "--font-plex", display: "swap" });
 const mono = localFont({ src: "./fonts/jetbrains-mono-latin.woff2", weight: "400 600", variable: "--font-mono", display: "swap" });
 
 export const metadata: Metadata = {
@@ -70,7 +69,7 @@ const FOOTER_LINKS: [string, string][] = [
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${orbitron.variable} ${mono.variable}`}>
+    <html lang="en" className={`${plex.variable} ${mono.variable}`}>
       <body className="min-h-screen font-sans antialiased">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(orgJsonLd()) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(websiteJsonLd()) }} />
@@ -85,10 +84,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               ))}
             </nav>
             <p>
-              DYOR is a{" "}
-              <a href={SITE.orgUrl} className="text-brand hover:text-brand2">CryptoOpsec</a>{" "}
-              app tool: a free, open-data token scorer. Scores are 0 to 100 and asset-class-aware. Research aid, not investment advice.
-              {" "}Usage is counted anonymously, without cookies; Global Privacy Control is respected.
+              DYOR by{" "}
+              <a href={SITE.orgUrl} className="text-brand hover:text-brand2">CryptoOpsec</a>. Scores are a research aid, not
+              investment advice. Visits are counted without cookies, and Global Privacy Control is respected.
             </p>
           </footer>
         </AppStateProvider>

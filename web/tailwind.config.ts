@@ -18,8 +18,7 @@ const config: Config = {
         muted: "#7e96b8",     // cyber-steel
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica", "Arial", "sans-serif"],
-        orbitron: ["var(--font-orbitron)", "Orbitron", "ui-sans-serif", "system-ui", "sans-serif"],
+        sans: ["var(--font-plex)", "IBM Plex Sans", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica", "Arial", "sans-serif"],
         mono: ["var(--font-mono)", "JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
     },

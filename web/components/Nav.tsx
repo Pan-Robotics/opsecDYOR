@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useStickyValue } from "./AppState";
 import UserMenu from "./UserMenu";
+import { ShieldMark } from "./Logo";
 
 const LINKS: [string, string][] = [
   ["/", "Home"],
@@ -41,23 +42,20 @@ export default function Nav() {
   }, [path]);
 
   return (
-    <header className="sticky top-0 z-20 border-b border-brand/20 bg-panel/90 backdrop-blur-md">
+    <header className="sticky top-0 z-20 border-b border-edge bg-bg">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-4 pt-2 md:py-3">
-        <Link href="/" className="flex items-center gap-2 font-orbitron font-bold tracking-tight text-white">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-brand to-brand2 text-[#04101b]">
-            🧭
-          </span>
+        <Link href="/" className="wordmark flex items-center gap-2 text-white">
+          <ShieldMark className="h-7 w-7" />
           DYOR
         </Link>
 
         {/* back to the main CryptoOpsec site */}
         <a
           href={SITE_URL}
-          className="ml-auto flex items-center gap-1 text-xs text-muted transition hover:text-brand md:order-first md:ml-0"
+          className="wordmark ml-auto text-sm text-brand transition hover:text-brand2 md:order-first md:ml-0"
           title="Back to CryptoOpsec"
         >
-          <span aria-hidden>←</span>
-          <span className="font-orbitron font-bold tracking-tight text-brand">CryptoOpsec</span>
+          CryptoOpsec
         </a>
         <span className="hidden text-edge md:order-first md:inline">/</span>
 

@@ -55,24 +55,24 @@ def memo_from_analysis(d: dict) -> str:
     # Risks
     lines.append("\n## Risks")
     if s["flags"]:
-        lines.append(f"- 🔴 **Gate flags:** {', '.join(s['flags'])} ; these capped or zeroed the score.")
+        lines.append(f"- **Gate flags:** {', '.join(s['flags'])}. These capped or zeroed the score.")
     for a in s.get("advisories", []):
-        lines.append(f"- ⚠ {a}")
+        lines.append(f"- {a}")
     oh = feats.get("unlock_overhang")
     if oh is not None and oh >= 0.3:
-        lines.append(f"- ⚠ **Unlock overhang:** ~{oh:.0%} of max supply still vesting, a supply risk.")
+        lines.append(f"- **Unlock overhang:** ~{oh:.0%} of max supply still vesting, a supply risk.")
     conc = feats.get("top10_concentration")
     if conc is not None and conc >= 0.5:
-        lines.append(f"- ⚠ **Concentration:** top-10 wallets hold ~{conc:.0%} of supply.")
+        lines.append(f"- **Concentration:** top-10 wallets hold ~{conc:.0%} of supply.")
     if (s.get("coverage") if s.get("coverage") is not None else 100) < 50:
-        lines.append(f"- ⚠ **Thin data** ({_pct(s.get('coverage'))} coverage); treat the tier as low-confidence.")
+        lines.append(f"- **Thin data** ({_pct(s.get('coverage'))} coverage); treat the tier as low-confidence.")
     feeds = rec.get("feeds") or {}
     miss = [k for k in ("cryptorank", "santiment", "defillama") if feeds.get(k) in ("error", "empty")]
     if miss:
-        lines.append(f"- ℹ Missing/empty feeds: {', '.join(miss)} (some signals not captured).")
+        lines.append(f"- Missing or empty feeds: {', '.join(miss)} (some signals not captured).")
     stale = [k for k, v in feeds.items() if v == "stale"]
     if stale:
-        lines.append(f"- ℹ Stale feeds (source failed this run; last stored values used): {', '.join(stale)}.")
+        lines.append(f"- Stale feeds (source failed this run; last stored values used): {', '.join(stale)}.")
     if len(lines) and not lines[-1].startswith("-"):
         lines.append("- No hard red flags surfaced.")
 

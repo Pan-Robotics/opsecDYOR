@@ -40,7 +40,7 @@ export default function NarrativesPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-white">🔥 Narrative rotation</h1>
+        <h1 className="text-2xl font-semibold text-white sm:text-3xl">Narrative rotation</h1>
         <p className="mt-1 max-w-2xl text-muted">
           Capital rotates between narratives (AI, DePIN, RWA, gaming and more). Spotting a sector heating
           before price follows is an edge. Ranked live from CoinGecko&apos;s 700+ categories.

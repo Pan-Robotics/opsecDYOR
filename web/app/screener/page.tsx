@@ -103,7 +103,7 @@ export default function ScreenerPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">Screener</h1>
+          <h1 className="text-2xl font-semibold text-white sm:text-3xl">Screener</h1>
           <p className="mt-1 max-w-3xl text-muted">
             Rank the whole board by the composite, by a single domain, or by one metric (best or worst first), then narrow by class,
             tier, gate flags and data coverage. Tick tokens to compare them line for line.

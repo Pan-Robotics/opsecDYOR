@@ -41,7 +41,7 @@ export default async function MethodologyPage() {
         { name: "Home", path: "/" }, { name: "Methodology", path: "/methodology" },
       ])) }} />
       <div>
-        <h1 className="text-2xl font-bold text-white">📖 Methodology</h1>
+        <h1 className="text-2xl font-semibold text-white sm:text-3xl">Methodology</h1>
         <p className="mt-1 max-w-3xl text-muted">
           Normalize, weight, gate, tier: asset-class-aware. Scores run 0 to 100: each feature is a percentile against the
           asset class&apos;s reference basket, averaged per domain, weighted with that class&apos;s weights, then capped by any gate
@@ -69,7 +69,7 @@ export default async function MethodologyPage() {
               ))}
               {m.class_weights && (
                 <div className="mt-4">
-                  <div className="mb-1 text-xs uppercase text-muted">Per asset class</div>
+                  <div className="mb-1 text-xs font-medium text-white">Per asset class</div>
                   <div className="scroll-x">
                     <table className="w-full text-xs">
                       <thead className="text-left uppercase text-muted">
@@ -177,7 +177,7 @@ export default async function MethodologyPage() {
           </section>
 
           <section>
-            <h2 className="mb-3 font-semibold text-white">🧠 Break your thesis</h2>
+            <h2 className="mb-3 font-semibold text-white">Break your thesis</h2>
             <ul className="card list-disc space-y-1 pl-8 text-sm text-muted">
               {m.break_thesis.map((q) => <li key={q}>{q}</li>)}
             </ul>

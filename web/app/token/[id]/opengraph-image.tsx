@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { SHIELD_PATH, KEYHOLE_PATH } from "@/components/Logo";
 import { serverApi } from "@/lib/api";
 import { tierLetter } from "@/lib/seo";
 
@@ -28,11 +29,11 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", padding: 56,
-                    background: "linear-gradient(135deg, #0e1f2f 0%, #050f19 70%)", color: "#e6eaf3", fontFamily: "sans-serif" }}>
+                    background: "#050f19", color: "#e6eaf3", fontFamily: "sans-serif" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div style={{ width: 44, height: 44, borderRadius: 12, background: "linear-gradient(135deg,#c9a31d,#e3bd44)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26 }}>🧭</div>
-            <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: 1 }}>DYOR</div>
+            <svg width="44" height="44" viewBox="0 0 64 64"><path d={SHIELD_PATH} fill="none" stroke="#c9a31d" strokeWidth="5" strokeLinejoin="round" /><path d={KEYHOLE_PATH} fill="#c9a31d" /></svg>
+            <div style={{ fontSize: 30, fontWeight: 700, color: "#c9a31d" }}>DYOR</div>
             <div style={{ fontSize: 22, color: "#7e96b8" }}>by CryptoOpsec</div>
           </div>
           <div style={{ fontSize: 22, color: "#7e96b8" }}>{cls}</div>

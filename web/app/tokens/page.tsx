@@ -34,7 +34,7 @@ export default async function TokensPage() {
         { name: "Home", path: "/" }, { name: "Tokens", path: "/tokens" },
       ])) }} />
       <div>
-        <h1 className="text-2xl font-bold text-white">All scored tokens</h1>
+        <h1 className="text-2xl font-semibold text-white sm:text-3xl">All scored tokens</h1>
         <p className="mt-1 max-w-3xl text-muted">
           {tokens.length} tokens on the board{date ? `, scored from the run of ${date}` : ""}: the top protocols by TVL plus every
           asset class&apos;s reference basket. Scores are 0 to 100 against same-class peers; the tier maps A at 80 or above, B at 60, C at 40, D below.

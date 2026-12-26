@@ -128,7 +128,7 @@ export default async function ComparePage({ searchParams }: Props) {
         { name: "Home", path: "/" }, { name: "Compare", path },
       ])) }} />
       <div>
-        <h1 className="text-2xl font-bold text-white">Compare tokens</h1>
+        <h1 className="text-2xl font-semibold text-white sm:text-3xl">Compare tokens</h1>
         <p className="mt-1 max-w-3xl text-muted">
           Up to six tokens line for line: score and tier, every domain with its weight, every metric with its percentile against
           same-class peers, gate flags, coverage and market figures. The best value in each row is highlighted. Scores from the board
