@@ -139,8 +139,7 @@ def resolve_id(query: str, board: dict[str, Any]) -> str | None:
         from dyor.resolve import resolve_query
 
         r = resolve_query(q)
-        if r is not None:
-            return r.gecko_id
     except Exception:
-        pass
-    return q.lower() if is_gecko_id(q.lower()) else None
+        # The lookup could not run (rate limit, outage): trust an id-shaped query.
+        return q.lower() if is_gecko_id(q.lower()) else None
+    return r.gecko_id if r is not None else None   # it ran and found nothing: not a token

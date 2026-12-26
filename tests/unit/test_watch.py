@@ -192,6 +192,12 @@ def test_resolve_id_by_id_symbol_or_name(monkeypatch):
     assert wl.resolve_id("UNI", b) == "uniswap"
     assert wl.resolve_id("Uniswap", b) == "uniswap"
     assert wl.resolve_id("Not A Token!", b) is None
+    assert wl.resolve_id("notarealtoken123", b) is None          # the lookup ran and found nothing
+
+    def down(q):
+        raise RuntimeError("429")
+    monkeypatch.setattr(rs, "resolve_query", down)
+    assert wl.resolve_id("some-coin", b) == "some-coin"           # lookup down: trust an id
 
 
 def test_api_watchlist_needs_an_account_then_works(anon_api, monkeypatch):
