@@ -7,7 +7,7 @@ import { breadcrumbJsonLd, faqJsonLd, jsonLd, pageMeta } from "@/lib/seo";
 // has before paying. Server-rendered copy; checkout is on the accounts service.
 export const metadata: Metadata = pageMeta({
   title: "Plans: free research, paid API keys, MCP and tools",
-  description: "DYOR's analyzer, screener, compare view and token pages are free for everyone. Pro ($7.99 a month) and Business ($39.99 a month, 5 seats) add API keys, the hosted MCP server at scale, the Tools page, deeper data and alerts. Pay by card or in USDC or USDT.",
+  description: "DYOR's analyzer, screener, compare view and token pages are free for everyone. Pro ($7.99 a month) and Business ($39.99 a month, 5 seats, more at $5.99 each) add API keys, the hosted MCP server at scale, the Tools page, deeper data and alerts. Pay by card or in USDC or USDT.",
   path: "/pricing",
 });
 
@@ -23,11 +23,11 @@ const FAQ = [
   { q: "How do API keys work?",
     a: "Create a key on your CryptoOpsec account page and send it as a bearer token or an X-API-Key header; MCP clients that only take a URL (such as a claude.ai connector) can add ?key= to the server URL. Calls made with a key count against your plan rather than the anonymous allowance. Keys are shown once and can be revoked at any time." },
   { q: "What does it cost?",
-    a: "Pro is $7.99 a month or $79.90 a year; Business is $39.99 a month or $399.90 a year and includes 5 seats. Enterprise is priced per deal." },
+    a: "Pro is $7.99 a month or $79.90 a year; Business is $39.99 a month or $399.90 a year and includes 5 seats; extra seats are $5.99 a month ($59.90 a year) each. Enterprise is priced per deal." },
   { q: "How do I pay?",
     a: "By card through Stripe, which renews automatically and can be cancelled any time from the billing portal, or in USDC or USDT on Base, Arbitrum, Ethereum or Solana, which buys a fixed month or year with no renewal. Time already paid for is never lost: buying the same plan again adds to it, and switching plans converts the remaining time at its value." },
   { q: "How do seats work on Business?",
-    a: "The account that buys Business creates a team and sends invite links. Each member signs in with their own wallet and shares the plan's quotas and keys allowance. Members can leave, and the owner can remove them, at any time." },
+    a: "The account that buys Business creates a team and sends invite links. Each member signs in with their own wallet and shares the plan's quotas and keys allowance. Members can leave, and the owner can remove them, at any time. Business includes 5 seats and 5 API keys; the owner can add seats at $5.99 a month each (up to 50 in all), and each extra seat brings one more API key. Seats added mid-period are prorated, by card or in stablecoins." },
 ];
 
 export default function PricingPage() {
