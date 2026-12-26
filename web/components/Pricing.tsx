@@ -2,9 +2,9 @@
 import { track } from "@/lib/analytics";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Check as CheckIcon } from "lucide-react";
+import { Check as CheckIcon, Send } from "lucide-react";
 import { ACCOUNTS_URL, captureCampaign, loginUrl, useAccount } from "@/lib/account";
-import { ROWS, TIERS, perMonthNote, priceLabel, type Period, type TierId } from "@/lib/tiers";
+import { ROWS, TELEGRAM_BOT_URL, TIERS, perMonthNote, priceLabel, type Period, type TierId } from "@/lib/tiers";
 
 // The plans table. Checkout happens on accounts.cryptoopsec.com (card through Stripe,
 // or USDC/USDT on Base, Arbitrum, Ethereum or Solana); signed-out visitors sign in
@@ -67,8 +67,8 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
             Plans
           </Heading>
           <p className="mt-2 max-w-2xl text-sm text-muted">
-            The score is free and the same for everyone. Paid plans add API keys with monthly quotas, agent access at volume,
-            the Tools page, deeper data and alerts.
+            The score is free and the same for everyone. Paid plans add alerts in Telegram, API keys with monthly quotas,
+            agent access at volume, the Tools page and deeper data.
           </p>
         </div>
         <div className="inline-flex rounded-lg border border-edge p-0.5 text-sm" role="group" aria-label="Billing period">
@@ -79,6 +79,23 @@ export default function Pricing({ heading = "h2" }: { heading?: "h1" | "h2" }) {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* the alerts bot: the paid plans' most tangible extra, shown before the grid */}
+      <div className="mt-4 flex flex-col gap-3 rounded-lg border border-brand/40 bg-brand/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex gap-3">
+          <Send className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden />
+          <div>
+            <div className="font-semibold text-white">Alerts in Telegram, from Pro</div>
+            <p className="mt-1 text-sm text-muted">
+              Watch a token and get a message when it changes tier, picks up a gate flag, moves sharply in score, or has a large
+              unlock in the next 7 days. Checked daily. Manage the list from the chat with /watch and /list; Business sends
+              alerts to your team&apos;s group.
+            </p>
+          </div>
+        </div>
+        <a href={TELEGRAM_BOT_URL} target="_blank" rel="noopener" onClick={() => track("cta_click", "pricing_telegram")}
+          className="btn-ghost shrink-0 whitespace-nowrap">Try /score in the bot</a>
       </div>
 
       {/* phones and tablets: a card per tier */}

@@ -1,6 +1,9 @@
 // The plans, one place for the home page table and the pricing page. Prices and
 // limits mirror the accounts service (opsecAccounts src/plans.ts), which sells and
 // enforces them; keep the two in step.
+/** The alerts bot: /score works for anyone; alerts need Pro. */
+export const TELEGRAM_BOT_URL = "https://t.me/CryptoOpSec_Alerts_bot";
+
 export type TierId = "free" | "pro" | "business" | "enterprise";
 export type Period = "month" | "year";
 
@@ -12,8 +15,8 @@ export type Tier = {
 
 export const TIERS: Tier[] = [
   { id: "free", name: "Free", tagline: "The research, open to everyone", audience: "Anyone doing their own research", paid: false, cents: { month: 0, year: 0 } },
-  { id: "pro", name: "Pro", tagline: "The pipes: keys, agents, tools", audience: "Analysts and agent builders", paid: true, cents: { month: 799, year: 7990 } },
-  { id: "business", name: "Business", tagline: "Pro for a team", audience: "Funds, research desks, trading teams", paid: true, cents: { month: 3999, year: 39990 } },
+  { id: "pro", name: "Pro", tagline: "Telegram alerts, keys, agents, tools", audience: "Analysts and agent builders", paid: true, cents: { month: 799, year: 7990 } },
+  { id: "business", name: "Business", tagline: "Pro for a team, alerts in your group chat", audience: "Funds, research desks, trading teams", paid: true, cents: { month: 3999, year: 39990 } },
   { id: "enterprise", name: "Enterprise", tagline: "Your quota, your terms", audience: "Platforms and data buyers", paid: true, cents: null },
 ];
 
@@ -41,6 +44,8 @@ export type Row = { label: string; hint?: string; values: Record<TierId, string 
 export const ROWS: Row[] = [
   { label: "Analyzer, screener, compare, token pages", hint: "The score is the same for everyone; no account needed",
     values: { free: true, pro: true, business: true, enterprise: true } },
+  { label: "Telegram alerts bot", hint: "A message when a watched token changes tier, picks up a gate flag, moves sharply in score, or has a large unlock in the next 7 days. Checked daily. Webhooks too.",
+    values: { free: "/score in the bot", pro: "Your watchlist, in Telegram", business: "Team group chat", enterprise: "Custom routing" } },
   { label: "Live analyses per day", hint: "Fresh pulls from the sources, on top of the weekly board",
     values: { free: "10", pro: "200", business: "2,000", enterprise: "Custom" } },
   { label: "Tools: portfolio scorer, barbell builder, backtest",
@@ -52,8 +57,6 @@ export const ROWS: Row[] = [
     values: { free: "Shares the 25 a day", pro: "Keyed, shares the API quota", business: "Keyed, shares the API quota", enterprise: "Custom" } },
   { label: "Deeper data", hint: "Score history, the 12-month unlock calendar, developer and social figures over time",
     values: { free: "Locked preview", pro: true, business: true, enterprise: true } },
-  { label: "Watchlist alerts", hint: "Tier changes, new gate flags, sharp score moves, unlocks in the next 7 days; checked daily",
-    values: { free: false, pro: "Telegram or webhook", business: "Team routing", enterprise: "Custom" } },
   { label: "Seats", values: { free: "1", pro: "1", business: "5", enterprise: "Custom" } },
   { label: "Support", values: { free: "Public channels", pro: "Priority", business: "Priority", enterprise: "Dedicated" } },
 ];
