@@ -51,17 +51,42 @@ class AnalyzeResult:
         return self.result is not None
 
 
-def _defillama_index(cfg: dict, use_cache: bool) -> dict[str, dict[str, Any]]:
-    """gecko_id -> DefiLlama protocol row (slug, category, github, audits …),
-    highest-TVL wins, with parent protocols folded in so a multi-version
-    protocol resolves to its aggregate (see universe.fold_parent_protocols).
-    Chain/CEX/Bridge rows are kept — the classifier handles them."""
-    from dyor.ingestion.defillama import DefiLlamaClient
-    from dyor.universe import _parents_or_empty, best_by_gecko, fold_parent_protocols
+_DL_INDEX: dict[str, Any] = {"at": 0.0, "value": None}
+_DL_INDEX_TTL_S = 900.0
+_DL_INDEX_LOCK = threading.Lock()
 
-    with DefiLlamaClient(cfg, use_cache=use_cache) as dl:
-        protocols = fold_parent_protocols(dl.protocols(), _parents_or_empty(dl))
-    return best_by_gecko(protocols)
+
+def _defillama_index(cfg: dict, use_cache: bool) -> dict[str, dict[str, dict[str, Any]]]:
+    """The DefiLlama index, kept 15 minutes in memory (folding and indexing ~10k
+    protocols on every search and analysis is wasted work; the list moves daily)."""
+    import time
+
+    if not use_cache:
+        return _build_defillama_index(cfg, use_cache)
+    with _DL_INDEX_LOCK:
+        if _DL_INDEX["value"] is not None and time.monotonic() - _DL_INDEX["at"] < _DL_INDEX_TTL_S:
+            return _DL_INDEX["value"]
+    value = _build_defillama_index(cfg, use_cache)
+    if value["by_gecko"]:                       # never pin an empty index from an outage
+        with _DL_INDEX_LOCK:
+            _DL_INDEX.update(at=time.monotonic(), value=value)
+    return value
+
+
+def _build_defillama_index(cfg: dict, use_cache: bool) -> dict[str, dict[str, dict[str, Any]]]:
+    """{"by_gecko", "by_address"} over DefiLlama's protocols, parent protocols
+    folded in so a multi-version protocol resolves to its aggregate (see
+    universe.fold_parent_protocols / defillama_index). Chain/CEX/Bridge rows are
+    kept by gecko_id — the classifier handles them. Empty when DefiLlama is down."""
+    from dyor.ingestion.defillama import DefiLlamaClient
+    from dyor.universe import _parents_or_empty, defillama_index, fold_parent_protocols
+
+    try:
+        with DefiLlamaClient(cfg, use_cache=use_cache) as dl:
+            protocols = fold_parent_protocols(dl.protocols(), _parents_or_empty(dl))
+    except Exception:
+        return {"by_gecko": {}, "by_address": {}}
+    return defillama_index(protocols)
 
 
 def _chain_index(cfg: dict, use_cache: bool) -> dict[str, dict[str, Any]]:
@@ -81,14 +106,19 @@ def target_from_resolved(
     chains: dict[str, dict[str, Any]] | None = None,
 ) -> Target:
     """Build a fully-enriched Target from a resolved token (same enrichment as
-    the universe builder and the reference baskets — see universe.make_target)."""
-    from dyor.universe import make_target, norm_address
+    the universe builder and the reference baskets — see universe.make_target).
+    `dl_index` is `defillama_index(...)`; a bare gecko_id → row map still works."""
+    from dyor.universe import make_target, match_defillama, norm_address
 
+    platforms = {k: norm_address(v) for k, v in resolved.platforms.items() if v and v.strip()}
+    index = dl_index if "by_gecko" in dl_index else {"by_gecko": dl_index, "by_address": {}}
+    row, how = match_defillama(resolved.gecko_id, platforms, index, resolved.symbol)
     return make_target(
         resolved.gecko_id,
-        dl_info=dl_index.get(resolved.gecko_id),
-        platforms={k: norm_address(v) for k, v in resolved.platforms.items() if v and v.strip()},
+        dl_info=row,
+        platforms=platforms,
         chain=(chains or {}).get(resolved.gecko_id),
+        dl_match=how,
     )
 
 
@@ -133,8 +163,11 @@ def _analyze_locked(query, cfg, *, peers, peer_mode, penalize_missing_core, use_
     with Collector(cfg, use_cache=use_cache) as collector:
         # Share the Collector's CoinGecko client so resolution + collection pace
         # against ONE rate limiter (avoids self-inflicted 429s on the free tier).
+        dl_index = _defillama_index(cfg, use_cache)
+        listed = set(dl_index["by_gecko"])
         try:
-            resolved = resolve_query(query, cfg, use_cache=use_cache, client=collector.cg)
+            resolved = resolve_query(query, cfg, use_cache=use_cache, client=collector.cg,
+                                     corroborated=listed.__contains__)
         except Exception as exc:  # surface, don't crash the UI
             return AnalyzeResult(query=query, resolved=None,
                                  errors=[{"token": query, "source": "resolve",
@@ -142,8 +175,7 @@ def _analyze_locked(query, cfg, *, peers, peer_mode, penalize_missing_core, use_
         if resolved is None:
             return AnalyzeResult(query=query, resolved=None)
 
-        target = target_from_resolved(resolved, _defillama_index(cfg, use_cache),
-                                      _chain_index(cfg, use_cache))
+        target = target_from_resolved(resolved, dl_index, _chain_index(cfg, use_cache))
 
         peer_targets: list[Target] = []
         if peer_mode == "category" and target.category:

@@ -2,8 +2,9 @@
 import { track } from "@/lib/analytics";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { api, type Analysis } from "@/lib/api";
-import { Spinner } from "@/components/ui";
+import { api, type Analysis, type Candidate, type SearchResult } from "@/lib/api";
+import CoinPicker from "@/components/CoinPicker";
+import { Spinner, fmtUsd } from "@/components/ui";
 import GatedTokenReport from "@/components/GatedTokenReport";
 import Markdown from "@/components/Markdown";
 import { useAppStateHydrated, useStickyState } from "@/components/AppState";
@@ -44,6 +45,8 @@ function AnalyzeInner() {
   const [memo, setMemo] = useStickyState<string | null>("analyze:memo", null);
   const [lastQ, setLastQ] = useStickyState<string | null>("analyze:lastQ", null);
   const [memoLoading, setMemoLoading] = useState(false);
+  const [choices, setChoices] = useState<SearchResult | null>(null);
+  const [searching, setSearching] = useState(false);
   const hydrated = useAppStateHydrated();
 
   const runQuery = useCallback(async (query: string) => {
@@ -63,9 +66,29 @@ function AnalyzeInner() {
     }
   }, [peerMode, penalize]);
 
-  function run(e?: React.FormEvent) {
+  // A name or ticker that several coins share opens the picker; one match (or an
+  // address, or a failed search) analyzes straight away.
+  async function run(e?: React.FormEvent) {
     e?.preventDefault();
-    runQuery(q);
+    const query = q.trim();
+    if (!query) return;
+    setChoices(null);
+    setSearching(true);
+    let found: SearchResult | null = null;
+    try { found = await api.search(query); } catch { found = null; }
+    setSearching(false);
+    if (found?.ambiguous && found.candidates.length > 1) {
+      track("analyze_pick_shown", query);
+      setChoices(found);
+      return;
+    }
+    runQuery(found?.candidates[0]?.id ?? query);
+  }
+
+  function pick(c: Candidate) {
+    track("analyze_pick", c.id);
+    setChoices(null);
+    runQuery(c.id);
   }
 
   // Auto-run when arriving with ?q=<token> (from the screener or a peer link),
@@ -101,12 +124,20 @@ function AnalyzeInner() {
   return (
     <div className="space-y-6">
       <form onSubmit={run} className="card space-y-3">
-        <input
-          className="input"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="e.g. AAVE, Lido DAO, or 0x514910771AF9Ca656af840dff83E8264EcF986CA"
-        />
+        <div className="relative">
+          <input
+            className="input"
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setChoices(null); }}
+            placeholder="e.g. AAVE, Lido DAO, or 0x514910771AF9Ca656af840dff83E8264EcF986CA"
+            aria-expanded={!!choices}
+            aria-haspopup="listbox"
+          />
+          {choices && (
+            <CoinPicker query={choices.query} why={choices.why} candidates={choices.candidates}
+              onPick={pick} onClose={() => setChoices(null)} />
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted">Compare against:</span>
           {PEER_MODES.map(([val, label]) => (
@@ -119,8 +150,8 @@ function AnalyzeInner() {
               {label}
             </button>
           ))}
-          <button type="submit" className="btn w-full sm:ml-auto sm:w-auto" disabled={loading || !q.trim()}>
-            {loading ? "Analyzing..." : "Analyze"}
+          <button type="submit" className="btn w-full sm:ml-auto sm:w-auto" disabled={loading || searching || !q.trim()}>
+            {loading ? "Analyzing..." : searching ? "Searching..." : "Analyze"}
           </button>
         </div>
         <label className="flex cursor-pointer items-start gap-2 text-xs text-muted">
@@ -138,6 +169,20 @@ function AnalyzeInner() {
       )}
       {result && result.resolved && (
         <>
+          {!!result.resolved.alternatives?.length && (
+            <div className="card text-sm text-muted">
+              Showing <b className="text-white">{result.resolved.name}</b> ({result.resolved.symbol}, <code>{result.resolved.gecko_id}</code>)
+              {result.resolved.why ? <>, the {result.resolved.why}</> : null}. Not the one you meant?{" "}
+              {result.resolved.alternatives.map((c, i) => (
+                <span key={c.id}>
+                  {i > 0 ? ", " : ""}
+                  <button type="button" onClick={() => pick(c)} className="text-brand hover:text-brand2">
+                    {c.name} ({c.symbol}{c.market_cap ? `, ${fmtUsd(c.market_cap)} cap` : ""})
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
           <GatedTokenReport a={result} />
           <div className="card">
             <div className="flex flex-wrap items-center justify-between gap-3">

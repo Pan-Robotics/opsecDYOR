@@ -48,6 +48,11 @@ SLUG_OVERRIDES: dict[str, str] = {
 }
 
 
+def _first_word(name: str | None) -> str:
+    w = (name or "").strip().lower().replace("-", " ").split()
+    return w[0] if w else ""
+
+
 def resolve_slug_map(
     projects: list[dict[str, Any]],
     coins_by_id: dict[str, dict[str, Any]],
@@ -55,44 +60,63 @@ def resolve_slug_map(
 ) -> dict[str, str]:
     """gecko_id → Santiment slug, resolved as far as free data allows (pure).
 
-    Precedence: slug == gecko_id · SLUG_OVERRIDES · main contract address
-    (any chain in CoinGecko's platforms) · exact name · unique ticker. Measured
-    on the live 116-token universe this lifts hits from 68 to 94; the rest are
+    Precedence: SLUG_OVERRIDES · main contract address (any chain in CoinGecko's
+    platforms) · slug == gecko_id · exact name · unique ticker. Measured on the
+    live 116-token universe this lifts hits from 68 to 94; the rest are
     genuinely untracked by Santiment.
+
+    Every match short of the contract is checked against it (2026-12-26): a
+    Santiment project whose main contract is none of the coin's contracts, or
+    whose ticker is not the coin's, is a different coin with a similar id or
+    name ("arrow" the slug is not necessarily arrow-2 the coin), and is refused.
+    A unique ticker alone also needs the names to start alike.
     """
-    slugs = {p["slug"] for p in projects if p.get("slug")}
+    by_slug = {p["slug"]: p for p in projects if p.get("slug")}
     by_addr = {p["mainContractAddress"].lower(): p["slug"]
                for p in projects if p.get("mainContractAddress") and p.get("slug")}
-    by_name: dict[str, str] = {}
-    by_ticker: dict[str, list[str]] = {}
+    by_name: dict[str, list[dict[str, Any]]] = {}
+    by_ticker: dict[str, list[dict[str, Any]]] = {}
     for p in projects:
         if not p.get("slug"):
             continue
-        by_name.setdefault((p.get("name") or "").strip().lower(), p["slug"])
-        by_ticker.setdefault((p.get("ticker") or "").strip().lower(), []).append(p["slug"])
+        by_name.setdefault((p.get("name") or "").strip().lower(), []).append(p)
+        by_ticker.setdefault((p.get("ticker") or "").strip().lower(), []).append(p)
 
     out: dict[str, str] = {}
     for gid in gecko_ids:
-        if gid in slugs:
-            out[gid] = gid
-            continue
         if gid in SLUG_OVERRIDES:
             out[gid] = SLUG_OVERRIDES[gid]
             continue
         coin = coins_by_id.get(gid) or {}
-        addrs = [(a or "").lower() for a in (coin.get("platforms") or {}).values() if a]
-        hit = next((by_addr[a] for a in addrs if a in by_addr), None)
+        addrs = {(a or "").lower() for a in (coin.get("platforms") or {}).values() if a}
+        hit = next((by_addr[a] for a in sorted(addrs) if a in by_addr), None)
         if hit:
             out[gid] = hit
             continue
-        name = (coin.get("name") or "").strip().lower()
-        if name and name in by_name:
-            out[gid] = by_name[name]
-            continue
         tick = (coin.get("symbol") or "").strip().lower()
-        cands = by_ticker.get(tick, [])
-        if tick and len(cands) == 1:
-            out[gid] = cands[0]
+
+        def consistent(p: dict[str, Any]) -> bool:
+            main = (p.get("mainContractAddress") or "").lower()
+            if main and addrs and main not in addrs:
+                return False                       # a contract on both sides, and they differ
+            ptick = (p.get("ticker") or "").strip().lower()
+            return not (ptick and tick and ptick != tick)
+
+        same = by_slug.get(gid)
+        if same and consistent(same):
+            out[gid] = gid
+            continue
+        if same and not coin:
+            out[gid] = gid                         # nothing to check against: keep the id match
+            continue
+        name = (coin.get("name") or "").strip().lower()
+        named = [p for p in by_name.get(name, []) if consistent(p)] if name else []
+        if len(named) == 1:
+            out[gid] = named[0]["slug"]
+            continue
+        cands = [p for p in by_ticker.get(tick, []) if consistent(p)] if tick else []
+        if len(cands) == 1 and _first_word(cands[0].get("name")) == _first_word(name):
+            out[gid] = cands[0]["slug"]
     return out
 
 

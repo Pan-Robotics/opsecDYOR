@@ -193,10 +193,15 @@ def resolve_token(query: str) -> dict[str, Any]:
     WITHOUT scoring it (fast). Returns gecko_id, symbol, every chain it's deployed
     on with addresses, block-explorer links, and project links. Useful to confirm
     you've got the right token (e.g. avoiding a memecoin with a hijacked ticker)
-    before a deeper look."""
+    before a deeper look. `alternatives` lists the other coins that share the
+    name or ticker (best first, with market cap and 24 h volume); when it is not
+    empty, confirm which one the user means, then pass its gecko_id."""
+    from dyor.analyze import _defillama_index
+    from dyor.config import load_config
     from dyor.resolve import resolve_query
 
-    r = resolve_query(query)
+    listed = set(_defillama_index(load_config(), True)["by_gecko"])
+    r = resolve_query(query, corroborated=listed.__contains__)
     if r is None:
         return {"error": f"could not resolve '{query}'"}
     return resolved_to_dict(r)

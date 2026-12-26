@@ -29,6 +29,7 @@ from dyor.ingestion import llama_unlocks as lu_mod
 from dyor.ingestion.coingecko import CoinGeckoClient
 from dyor.ingestion.coinmetrics import CM_ASSETS, CoinMetricsClient
 from dyor.ingestion.cryptorank import CryptoRankClient
+from dyor.ingestion import defillama as dl_mod
 from dyor.ingestion.defillama import DefiLlamaClient
 from dyor.ingestion.dexscreener import DEX_CHAINS, DexScreenerClient
 from dyor.ingestion.ethplorer import EthplorerClient
@@ -55,6 +56,10 @@ def santiment_window_days(config: dict | None = None) -> int:
         return int(cfg["ingestion"]["sources"]["santiment"].get("window_days", _SANTIMENT_WINDOW_DAYS))
     except (KeyError, TypeError, ValueError):
         return _SANTIMENT_WINDOW_DAYS
+
+
+_POOLS: dict[str, Any] = {"at": 0.0, "value": None}
+_POOLS_LOCK = __import__("threading").Lock()
 
 
 @dataclass(frozen=True)
@@ -89,6 +94,11 @@ class Target:
     # DexScreener and the unlock index pick the deployment they can read.
     # A tuple of pairs so the dataclass stays frozen/hashable.
     platforms: tuple[tuple[str, str], ...] = ()
+    # How the DefiLlama protocol was matched (added 2026-12-26): "gecko_id+contract"
+    # (both agree), "contract" (DefiLlama's token address is one of CoinGecko's
+    # contracts), "gecko_id" (DefiLlama's own CoinGecko id), plus a note when the
+    # sources disagree. Shown with the sources so a wrong link is visible.
+    defillama_match: str | None = None
 
 
 # A small default DeFi universe: fee-generating protocols with known CoinGecko
@@ -435,6 +445,7 @@ def source_links(
     coinmetrics_asset: str | None = None,
     growthepie_key: str | None = None,
     dexscreener: tuple[str, str] | None = None,
+    defillama_token: str | None = None,
 ) -> dict[str, str | None]:
     """Where a reader can see each feed's own page for this token — one entry
     per feed in `_feeds`, None when the feed had no identifier to look up."""
@@ -443,7 +454,8 @@ def source_links(
     return {
         "coingecko": f"https://www.coingecko.com/en/coins/{quote(gecko_id)}",
         "defillama": (f"https://defillama.com/protocol/{quote(defillama_slug)}" if defillama_slug
-                      else f"https://defillama.com/chain/{quote(chain_name)}" if chain_name else None),
+                      else f"https://defillama.com/chain/{quote(chain_name)}" if chain_name
+                      else f"https://defillama.com/token/{quote(defillama_token)}" if defillama_token else None),
         "santiment": f"https://app.santiment.net/charts?slug={quote(santiment_slug)}" if santiment_slug else None,
         "github": f"https://github.com/{quote(github_account)}" if github_account else None,
         "ethplorer": f"https://ethplorer.io/address/{quote(eth_contract)}" if eth_contract else None,
@@ -681,6 +693,22 @@ class Collector:
                 best = (iso, name)
         return best if best else (None, None)
 
+    def _pool_index(self) -> dict[str, dict[str, Any]]:
+        """DefiLlama's DEX pools by contract, parsed once an hour per process (the
+        list is ~13 MB; the HTTP layer caches it for a day)."""
+        import time
+
+        with _POOLS_LOCK:
+            if _POOLS["value"] is not None and time.monotonic() - _POOLS["at"] < 3600:
+                return _POOLS["value"]
+        pools = self._try("defillama", "*", self.dl.pools)
+        if not pools:
+            return _POOLS["value"] or {}
+        value = dl_mod.pool_index(pools)
+        with _POOLS_LOCK:
+            _POOLS.update(at=time.monotonic(), value=value)
+        return value
+
     def _santiment_slugs(self, targets: list[Target]) -> dict[str, str]:
         """gecko_id → best Santiment slug for this run (one cached allProjects
         call + the cached coins_list). Best-effort: any failure → identity map."""
@@ -777,6 +805,11 @@ class Collector:
         if len(targets) > 10:
             self._try("llama_unlocks", "*", lambda: self.lu.index(build=True))
         window = santiment_window_days(self.config)
+        # DefiLlama's token-level view (a contract price + the pools holding the
+        # token): every coin gets it, protocol page or not. One batched price call.
+        dl_prices = self._try("defillama", "*", lambda: self.dl.prices_for(
+            [k for t in targets for k in dl_mod.token_keys(t.gecko_id, dict(t.platforms))])) or {}
+        dl_pools = self._pool_index()
 
         records: list[dict[str, Any]] = []
         for target in targets:
@@ -788,6 +821,8 @@ class Collector:
                 continue
 
             fees = revenue = holders_rev = tvl = unlock = last_push = None
+            dl_token = dl_mod.token_detail(tok, dict(target.platforms), dl_prices, dl_pools,
+                                           market.get("current_price"))
             if target.defillama_slug:
                 slug = target.defillama_slug
                 fees = self._try("defillama", tok, lambda s=slug: self.dl.fees_summary(s))
@@ -846,7 +881,8 @@ class Collector:
             vc = {}
             cr_on = bool(target.cryptorank_key) and self.cr.enabled
             if cr_on:
-                coin = self._try("cryptorank", tok, lambda k=target.cryptorank_key: self.cr.coin(k))
+                coin = self._try("cryptorank", tok, lambda k=target.cryptorank_key, m=market or {}:
+                                 self.cr.coin(k, m.get("symbol"), m.get("name")))
                 if coin:
                     unlock_inputs = {"available_supply": coin.get("availableSupply"),
                                      "max_supply": coin.get("maxSupply"),
@@ -968,6 +1004,11 @@ class Collector:
                 pairs = self._try("dexscreener", tok,
                                   lambda c=DEX_CHAINS[dx_pick[0]], a=dx_pick[1]: self.dx.pairs(c, a))
                 liq = dex_mod.liquidity_detail(pairs or [], dx_pick[1])
+            liq_source = "dexscreener" if liq else None
+            # No DexScreener pools (or no DexScreener chain): DefiLlama's DEX pools for the contract.
+            if liq is None and asset_class in ("meme", "defi", "general") and dl_token and dl_token.get("pool_tvl_usd"):
+                liq = {"liquidity_usd": dl_token["pool_tvl_usd"], "pools": dl_token["pools"], "source": "defillama"}
+                liq_source = "defillama"
             mc = market.get("market_cap")
             dex_liquidity = (liq["liquidity_usd"] / mc) if (liq and mc) else None
 
@@ -978,13 +1019,16 @@ class Collector:
                 feature_sources["address_growth"] = "santiment" if activity is None else activity["source"]
             if verified_source:
                 feature_sources["contract_verified"] = verified_source
+            if liq_source and dex_liquidity is not None:
+                feature_sources["dex_liquidity"] = liq_source
             if overhang_source:
                 feature_sources["unlock_overhang"] = feature_sources["unlock_pct_of_volume"] = overhang_source
             extra_inputs = {
                 "feature_sources": feature_sources,
                 "activity": activity,              # non-Santiment address-growth working
                 "inflation": inflation,            # {supply_now, supply_then, days, rate}
-                "dex_liquidity": liq,              # {liquidity_usd, pools}
+                "dex_liquidity": liq,              # {liquidity_usd, pools[, source]}
+                "defillama_token": dl_token,       # {contract, price, confirmed, price_gap, pool_tvl_usd, pools, projects}
                 "security": sec,                   # GoPlus facts (gate evidence)
             }
 
@@ -1029,10 +1073,32 @@ class Collector:
                 unlocks_key=unlock_key, coinmetrics_asset=cm_asset,
                 growthepie_key=gtp_key,
                 dexscreener=(DEX_CHAINS[dx_pick[0]], dx_pick[1]) if dx_pick else None,
+                defillama_token=(market.get("symbol") or "").upper() if dl_token else None,
             )
+            # How each source was tied to THIS coin (shown beside the feed): a contract
+            # is unambiguous; an id or a name match is labelled as such.
+            dl_how = target.defillama_match if target.defillama_slug else ("chain gecko_id" if target.chain_name else None)
+            if dl_token:
+                check = ("contract price agrees with CoinGecko" if dl_token["confirmed"]
+                         else f"contract price differs from CoinGecko by {dl_token['price_gap']:.0%}"
+                         if dl_token.get("price_gap") is not None and dl_token.get("contract")
+                         else "CoinGecko id" if dl_token.get("price") else "pool contracts")
+                dl_how = f"{dl_how}; {check}" if dl_how else f"token page: {check}"
+            record["_matched"] = {k: v for k, v in {
+                "defillama": dl_how,
+                "santiment": "slug" if san_slug else None,
+                "cryptorank": "slug + ticker" if cr_on else None,
+                "ethplorer": "contract" if use_ethplorer else None,
+                "goplus": "contract" if gp_pick else None,
+                "dexscreener": "contract" if dx_pick else None,
+                "sourcify": "contract" if v_addr else None,
+                "unlocks": "gecko_id or contract" if unlock_key else None,
+            }.items() if v}
             record["_feeds"] = {
                 "coingecko": "ok",
-                "defillama": _feed_status(bool(target.defillama_slug or target.chain_name), fees or tvl, self._errored(tok, "defillama")),
+                "defillama": _feed_status(bool(target.defillama_slug or target.chain_name or dl_token),
+                                          fees or tvl or (dl_token if dl_token and (dl_token["confirmed"] or dl_token["pools"]) else None),
+                                          self._errored(tok, "defillama")),
                 "cryptorank": _feed_status(cr_on, overhang, self._errored(tok, "cryptorank")),
                 "ethplorer": _feed_status(use_ethplorer, eth_holders, self._errored(tok, "ethplorer")),
                 "goplus": _feed_status(bool(gp_pick), gp_entry, self._errored(tok, "goplus")),

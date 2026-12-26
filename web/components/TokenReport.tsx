@@ -18,7 +18,7 @@ const FEED_STATUS: Record<string, { dot: string; label: string; meaning: string 
 };
 const FEED_ROLE: Record<string, string> = {
   coingecko: "price, market cap, supply, volume, community up-votes, watchlists, repo links",
-  defillama: "fees, revenue, holders revenue, TVL, audit record (protocol, or chain for an L1)",
+  defillama: "fees, revenue, holders revenue, TVL, audit record (protocol, or chain for an L1); for any token, its contract price (an identity check against CoinGecko) and DEX pools",
   santiment: "daily active addresses (90-day trend, 30-day means) and dev-activity level (events/day over 90 days)",
   github: "most recent push across the project's accounts (dead-token gate)",
   ethplorer: "top-10 holder shares (Ethereum ERC-20s only)",
@@ -403,6 +403,7 @@ export default function TokenReport({ a, headingTag = "h2", permalink = true }: 
                       <span className="text-xs text-muted">{meta.label}</span>
                       {k === "github" && rec.github_account && <code className="text-xs text-muted">{rec.github_account}</code>}
                     </div>
+                    {rec.matched?.[k] && <div className="text-[11px] text-muted/80">matched by {rec.matched[k]}</div>}
                     <div className="text-xs text-muted">{FEED_ROLE[k] ?? ""}</div>
                   </div>
                 </div>

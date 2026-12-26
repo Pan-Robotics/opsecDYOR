@@ -124,6 +124,7 @@ def record_to_dict(rec: dict | None) -> dict[str, Any]:
         "market": rec.get("_market"),
         "categories": rec.get("_categories"),
         "feeds": rec.get("_feeds"),
+        "matched": rec.get("_matched"),           # feed → how that source was tied to this coin
         "sources": rec.get("_sources"),            # feed → that source's page for this token
         "stale": rec.get("_stale"),                # feed → date of the stored values carried forward
         "github_account": rec.get("_github_account"),
@@ -142,6 +143,9 @@ def resolved_to_dict(rt) -> dict[str, Any]:
         "chains": rt.chains, "platforms": rt.platforms,
         "explorers": rt.explorer_links(), "coingecko_url": rt.coingecko_url,
         "links": rt.links,
+        # other coins the query named exactly (same ticker or name), best first
+        "alternatives": list(getattr(rt, "alternatives", ()) or ()),
+        "why": getattr(rt, "why", "") or "",
     }
 
 

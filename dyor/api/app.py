@@ -373,6 +373,22 @@ def token(id: str = Query(..., description="CoinGecko id, e.g. aave"),
                                    collected_at=board["collected_at"], identity=ident)
 
 
+@app.get("/api/search")
+def search(q: str = Query(..., min_length=1, max_length=100, description="token name or symbol")) -> dict[str, Any]:
+    """The coins a name or ticker could mean, best first, without analyzing any:
+    the web's "which one?" picker. Ranked by market cap × volume, doubled when
+    DefiLlama lists the coin; a CoinGecko id in the query picks that coin."""
+    from dyor.analyze import _defillama_index
+    from dyor.resolve import search_candidates
+
+    cfg = load_config()
+    listed = set(_defillama_index(cfg, True)["by_gecko"])
+    try:
+        return search_candidates(q, cfg, corroborated=listed.__contains__)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"search is unavailable right now ({type(exc).__name__})") from exc
+
+
 @app.get("/api/analyze")
 def analyze(
     q: str = Query(..., description="token name, symbol, or contract address"),

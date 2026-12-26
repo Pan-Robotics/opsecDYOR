@@ -40,6 +40,21 @@ export type Market = {
   price_change_24h_pct: number | null;
 } | null;
 
+/** A coin a name or ticker could mean (the "which one?" picker). */
+export type Candidate = {
+  id: string;
+  symbol: string;
+  name: string;
+  thumb?: string | null;
+  market_cap_rank: number | null;
+  market_cap: number | null;
+  volume_24h: number | null;
+  corroborated: boolean;   // DefiLlama lists it
+  best?: boolean;
+};
+
+export type SearchResult = { query: string; kind: "text" | "address"; ambiguous: boolean; why: string; candidates: Candidate[] };
+
 export type Resolved = {
   name: string;
   symbol: string;
@@ -56,6 +71,8 @@ export type Resolved = {
     reddit?: string | null; telegram?: string | null; discord?: string | null;
     whitepaper?: string | null; explorers?: string[];
   };
+  alternatives?: Candidate[];   // other coins the query named exactly, best first
+  why?: string;                 // how this one was chosen over them
 };
 
 export type RecordData = {
@@ -64,6 +81,7 @@ export type RecordData = {
   categories: string[] | null;
   feeds: Record<string, string> | null;
   sources?: Record<string, string | null> | null;   // feed → that source's page for this token
+  matched?: Record<string, string> | null;          // feed → how that source was tied to this coin
   stale?: Record<string, string | null> | null;     // feed → date of the stored values carried forward
   github_account?: string | null;
   contract_verified: boolean | null;
@@ -203,6 +221,7 @@ function penaltyParam(p?: boolean) {
 }
 
 export const api = {
+  search: (q: string) => get<SearchResult>(`/api/search?q=${encodeURIComponent(q)}`),
   analyze: (q: string, peerMode = "stored", penalizeMissingCore?: boolean) =>
     get<Analysis>(
       `/api/analyze?q=${encodeURIComponent(q)}&peer_mode=${peerMode}${penaltyParam(penalizeMissingCore)}`),

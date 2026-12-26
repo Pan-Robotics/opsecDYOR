@@ -50,6 +50,7 @@ class CryptoRankClient(BaseClient):
         src = self.config["ingestion"]["sources"].get("cryptorank", {})
         self._v0_enabled = bool(src.get("enabled", True))
         self._id_map: dict[str, int] | None = None
+        self._rows: list[dict[str, Any]] = []
         self._status: dict[str, Any] | None = None
 
     def default_headers(self) -> dict[str, str]:
@@ -104,14 +105,14 @@ class CryptoRankClient(BaseClient):
         return "CryptoRank v0 is disabled in config (open endpoint is dead); set DYOR_CRYPTORANK_API_KEY"
 
     # -- public ----------------------------------------------------------------
-    def coin(self, key: str) -> dict[str, Any]:
+    def coin(self, key: str, symbol: str | None = None, name: str | None = None) -> dict[str, Any]:
         """Supply + vesting facts for a CryptoRank slug (e.g. 'aave'), in the
         v0 field names the collector consumes:
           availableSupply, maxSupply, hasVesting, fundIds, crowdsales,
           and (v3 Pro only) nextUnlockUsd.
         Raises LookupError (→ not-found → feed `empty`) for an unknown slug."""
         if self._api_key:
-            return self._coin_v3(key)
+            return self._coin_v3(key, symbol, name)
         return self._coin_v0(key)
 
     # -- v0 (open; dead as of 2026-09) -----------------------------------------
@@ -124,14 +125,35 @@ class CryptoRankClient(BaseClient):
         if self._id_map is None:
             payload = self.get_json(f"{V3_BASE}/currencies/map")
             rows = payload.get("data", payload) if isinstance(payload, dict) else payload
-            self._id_map = {str(r["slug"]).lower(): r["id"]
-                            for r in (rows or []) if isinstance(r, dict) and r.get("slug")}
+            self._rows = [r for r in (rows or []) if isinstance(r, dict) and r.get("slug")]
+            self._id_map = {str(r["slug"]).lower(): r["id"] for r in self._rows}
         return self._id_map
 
-    def _coin_v3(self, key: str) -> dict[str, Any]:
-        cid = self._load_id_map().get(key.lower())
-        if cid is None:
-            raise LookupError(f"cryptorank: '{key}' not found in currency map")
+    def pick_id(self, key: str, symbol: str | None = None, name: str | None = None) -> int:
+        """CryptoRank's id for a coin. CryptoRank slugs are not CoinGecko ids:
+        the slug equal to the gecko_id is taken only when its ticker is the
+        coin's ("arrow-2" on CoinGecko need not be "arrow-2" on CryptoRank).
+        Otherwise the one currency with the coin's ticker and name. Raises
+        LookupError (→ feed `empty`) rather than guess."""
+        id_map = self._load_id_map()
+        sym = (symbol or "").strip().lower()
+        nm = (name or "").strip().lower()
+        row = next((r for r in self._rows if str(r["slug"]).lower() == key.lower()), None)
+        if row is not None and (not sym or str(row.get("symbol") or "").strip().lower() == sym):
+            return row["id"]
+        if sym and nm:
+            same = [r for r in self._rows if str(r.get("symbol") or "").strip().lower() == sym
+                    and str(r.get("name") or "").strip().lower() == nm]
+            if len(same) == 1:
+                return same[0]["id"]
+        if row is not None:
+            raise LookupError(f"cryptorank: '{key}' is {row.get('symbol')}, not {symbol}")
+        if key.lower() in id_map and not self._rows:
+            return id_map[key.lower()]
+        raise LookupError(f"cryptorank: '{key}' not found in currency map")
+
+    def _coin_v3(self, key: str, symbol: str | None = None, name: str | None = None) -> dict[str, Any]:
+        cid = self.pick_id(key, symbol, name)
         payload = self.get_json(f"{V3_BASE}/currencies/{cid}")
         prof = payload.get("data", payload) if isinstance(payload, dict) else {}
 

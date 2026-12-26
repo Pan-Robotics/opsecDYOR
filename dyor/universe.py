@@ -187,6 +187,81 @@ def best_by_gecko(protocols: Iterable[dict[str, Any]]) -> dict[str, dict[str, An
     return best
 
 
+def _dl_address(raw: Any) -> str | None:
+    """A DefiLlama protocol `address` ("robinhood:0xF29…", "0x7Fc6…" on Ethereum,
+    "solana:So1…") → the bare contract in its canonical case, or None for "-",
+    "coingecko:…" and other non-contracts."""
+    if not isinstance(raw, str):
+        return None
+    a = raw.strip()
+    if ":" in a:
+        a = a.rsplit(":", 1)[1].strip()
+    if len(a) == 42 and a[:2].lower() == "0x":
+        return a.lower()
+    if 32 <= len(a) <= 48 and a.isalnum() and not a.lower().startswith("0x"):
+        return a                                  # Solana / Tron / other case-sensitive ids
+    return None
+
+
+def defillama_index(protocols: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """{"by_gecko": gecko_id → row, "by_address": contract → row} over the
+    folded protocol list. A version's contract points at its folded parent (the
+    aggregate), as the gecko_id pick does. A contract claimed by two unrelated
+    protocols is left out: it identifies neither."""
+    protocols = list(protocols)
+    parent_of: dict[str, dict[str, Any]] = {}
+    for p in protocols:
+        for child in p.get("children") or []:
+            parent_of[child] = p
+    rows_at: dict[str, dict[str, dict[str, Any]]] = {}
+    for p in protocols:
+        addr = _dl_address(p.get("address"))
+        if not addr or p.get("category") in UMBRELLA_CATEGORIES:
+            continue
+        row = parent_of.get(p.get("slug") or "", p)
+        rows_at.setdefault(addr, {})[row.get("slug") or ""] = row
+    by_address = {a: next(iter(rows.values())) for a, rows in rows_at.items() if len(rows) == 1}
+    return {"by_gecko": best_by_gecko(protocols), "by_address": by_address}
+
+
+def match_defillama(
+    gecko_id: str, platforms: dict[str, str] | None, index: dict[str, dict[str, Any]] | None,
+    symbol: str | None = None,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """(DefiLlama protocol row, how it matched) for a CoinGecko coin. Pure.
+
+      * DefiLlama's own gecko_id for the protocol is the primary link (curated by
+        hand). A contract that agrees confirms it → "gecko_id+contract"; one that
+        disagrees is noted → "gecko_id (contract differs)" (often a chain
+        CoinGecko does not list).
+      * With no gecko_id link, a contract alone links the coin → "contract" —
+        but only when DefiLlama's ticker for the protocol is the coin's ticker
+        and DefiLlama has not tagged the protocol with another coin. Measured
+        2026-12-26 on every coin both sources know: DefiLlama's `address` is
+        often a receipt token or a product's token (aster → aster-usdf, BNB →
+        binance-alpha, olympus → cooler-loans), so the contract alone linked the
+        wrong protocol about one time in four.
+    """
+    if not index:
+        return None, None
+    contracts = {norm_address(a) for a in (platforms or {}).values() if a and a.strip()}
+    by_address = index.get("by_address") or {}
+    by_gecko = (index.get("by_gecko") or {}).get(gecko_id)
+    if by_gecko:
+        theirs = _dl_address(by_gecko.get("address"))
+        if theirs and theirs in contracts:
+            return by_gecko, "gecko_id+contract"
+        return by_gecko, "gecko_id" + (" (contract differs)" if theirs and contracts else "")
+    by_addr = next((by_address[c] for c in sorted(contracts) if c in by_address), None)
+    if not by_addr or not symbol:
+        return None, None
+    same_ticker = (by_addr.get("symbol") or "").strip().lower() == symbol.strip().lower()
+    other = by_addr.get("gecko_id")
+    if same_ticker and (not other or other == gecko_id):
+        return by_addr, "contract"
+    return None, None
+
+
 def make_target(
     gecko_id: str,
     *,
@@ -195,6 +270,7 @@ def make_target(
     chain: dict[str, Any] | None = None,
     github_org: str | None = None,
     category: str | None = None,
+    dl_match: str | None = None,
 ) -> Target:
     """Attach every resolvable feed id to a token. `dl_info` is a DefiLlama
     protocol row (slug/category/github/audits/audit_links); `chain` is the
@@ -229,6 +305,7 @@ def make_target(
         audits=(str(info["audits"]) if audit_row and info.get("audits") is not None else None),
         has_audit_links=bool(info.get("audit_links")) if audit_row else False,
         platforms=tuple(sorted(plats.items())),
+        defillama_match=(dl_match or "gecko_id") if info.get("slug") else None,
     )
 
 
@@ -296,7 +373,7 @@ def basket_targets(
     for gid, addr in (eth_contracts or {}).items():
         plat_map.setdefault(gid, {}).setdefault("ethereum", addr)
     chains = chains or {}
-    by_gecko = best_by_gecko(protocols)  # the aggregate parent beats any single version
+    index = defillama_index(protocols)   # the aggregate parent beats any single version
     wanted = list(classes) if classes is not None else list(REFERENCE_BASKETS)
 
     seen: dict[str, Target] = {}
@@ -304,8 +381,9 @@ def basket_targets(
         for gid in REFERENCE_BASKETS.get(cls, []):
             if gid in seen:
                 continue
-            seen[gid] = make_target(gid, dl_info=by_gecko.get(gid), platforms=plat_map.get(gid),
-                                    chain=chains.get(gid))
+            row, how = match_defillama(gid, plat_map.get(gid), index)
+            seen[gid] = make_target(gid, dl_info=row, platforms=plat_map.get(gid),
+                                    chain=chains.get(gid), dl_match=how)
     return list(seen.values())
 
 
