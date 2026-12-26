@@ -220,3 +220,16 @@ def test_mcp_watchlist_needs_a_key(monkeypatch):
     monkeypatch.setattr(mcp_server, "_http_request", lambda: None)   # stdio: no account
     assert "API key" in mcp_server.get_watchlist()["error"]
     assert "API key" in mcp_server.watch_token("aave")["error"]
+
+
+def test_internal_resolve_needs_the_secret_and_loopback(monkeypatch):
+    from dyor.api.app import app
+    import dyor.api.app as appmod
+    from dyor.config import get_settings
+
+    monkeypatch.setattr(appmod, "_stored_board", lambda *a, **k: _board())
+    monkeypatch.setattr(get_settings(), "internal_secret", "s3cret")
+    c = TestClient(app)
+    assert c.get("/internal/resolve", params={"q": "UNI"}).status_code == 404
+    assert c.get("/internal/resolve", params={"q": "UNI"}, headers={"x-internal-secret": "s3cret", "x-forwarded-for": "1.2.3.4"}).status_code == 404
+    assert c.get("/internal/resolve", params={"q": "UNI"}, headers={"x-internal-secret": "s3cret"}).json()["id"] == "uniswap"

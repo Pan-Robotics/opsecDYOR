@@ -176,6 +176,22 @@ def internal_usage(request: Request, bs: str = Query(...), keys: str = "") -> di
     return out
 
 
+def _internal_ok(request: Request) -> bool:
+    secret = get_settings().internal_secret
+    got = request.headers.get("x-internal-secret", "")
+    return bool(secret) and not request.headers.get("x-forwarded-for") and hmac.compare_digest(got.encode(), secret.encode())
+
+
+@app.get("/internal/resolve", include_in_schema=False)
+def internal_resolve(request: Request, q: str = Query(..., max_length=100)) -> dict[str, Any]:
+    """A CoinGecko id for a name, symbol or id (the Telegram bot's /watch and /score)."""
+    from dyor.watchlist import resolve_id
+
+    if not _internal_ok(request):
+        raise HTTPException(404, "not found")
+    return {"q": q, "id": resolve_id(q, _stored_board())}
+
+
 @app.get("/api/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "service": "dyor"}
