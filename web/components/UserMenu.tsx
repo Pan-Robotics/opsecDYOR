@@ -58,6 +58,7 @@ export default function UserMenu() {
           <a role="menuitem" href={accountUrl}
             onClick={(e) => { e.preventDefault(); window.location.assign(`${accountUrl}?return_to=${encodeURIComponent(window.location.href)}`); }}
             className="block px-3 py-2 text-sm text-white hover:bg-panel2">Account</a>
+          <Link role="menuitem" href="/watchlist" onClick={() => setOpen(false)} className="block px-3 py-2 text-sm text-white hover:bg-panel2">Watchlist</Link>
           <Link role="menuitem" href="/pricing" onClick={() => setOpen(false)} className="block px-3 py-2 text-sm text-white hover:bg-panel2">Plans</Link>
           <a role="menuitem" href={`${accountUrl}#keys`} className="block px-3 py-2 text-sm text-white hover:bg-panel2">API keys and usage</a>
           <button

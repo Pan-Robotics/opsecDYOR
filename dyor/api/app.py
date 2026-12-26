@@ -110,7 +110,7 @@ async def _meter(request: Request, call_next):
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],          # dev: any origin; tighten for production
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 
@@ -512,6 +512,70 @@ def backtest_endpoint(request: Request) -> dict[str, Any]:
         return out
     return {"samples": out.get("samples", 0), "tokens": out.get("tokens"), "note": out.get("note", ""),
             "tiers": sorted((out.get("by_tier") or {}).keys()), "locked": True, "upgrade": UPGRADE_URL}
+
+
+# ---- watchlists ----------------------------------------------------------------------
+# The list lives on the account (accounts service). /api/watchlist/board turns ids into
+# board rows for anyone; /api/me/watchlist reads and changes the caller's own list, for
+# an API key or a signed-in account (the site itself talks to accounts directly).
+
+def _user_id(request: Request) -> str:
+    caller = getattr(request.state, "caller", None)
+    uid = getattr(caller, "user_id", None)
+    if not uid:
+        raise HTTPException(401, "a watchlist belongs to an account: send an API key (Authorization: Bearer cos_...) "
+                                 "or sign in at https://accounts.cryptoopsec.com")
+    return uid
+
+
+def _watch_call(fn, *args):
+    from dyor.watchlist import WatchlistError
+    try:
+        return fn(*args)
+    except WatchlistError as exc:
+        raise HTTPException(exc.status if exc.status in (400, 404, 503) else 502, str(exc)) from exc
+
+
+@app.get("/api/watchlist/board")
+def watchlist_board(ids: str = Query(..., description="comma-separated CoinGecko ids")) -> dict[str, Any]:
+    """Board rows for a list of tokens: score, tier, flags, the move since the previous
+    weekly run, and unlocks due in the next 30 days. Tokens not on the board say so."""
+    from dyor.watchlist import MAX_IDS, rows
+    wanted = [t.strip().lower() for t in ids.split(",") if t.strip()]
+    if not wanted or len(wanted) > MAX_IDS or not all(is_gecko_id(t) for t in wanted):
+        raise HTTPException(422, f"send 1 to {MAX_IDS} CoinGecko ids")
+    return rows(wanted, _stored_board())
+
+
+@app.get("/api/me/watchlist")
+def my_watchlist(request: Request) -> dict[str, Any]:
+    """The caller's watchlist with board data for each token."""
+    from dyor import watchlist as wl
+    uid = _user_id(request)
+    lst = _watch_call(wl.get_list, uid)
+    ids = [t["token"] for t in lst.get("tokens", [])]
+    board = wl.rows(ids, _stored_board()) if ids else {"tokens": []}
+    return {"limit": lst.get("limit"), "alerts": lst.get("alerts"), **board}
+
+
+@app.post("/api/me/watchlist")
+def my_watchlist_add(request: Request, token: str = Query(..., description="CoinGecko id, symbol or name")) -> dict[str, Any]:
+    """Add a token to the caller's watchlist (an id, a symbol or a name)."""
+    from dyor import watchlist as wl
+    uid = _user_id(request)
+    tid = wl.resolve_id(token, _stored_board())
+    if not tid:
+        raise HTTPException(404, f"could not find a token for '{token}'")
+    out = _watch_call(wl.add, uid, tid)
+    return {"added": tid, **out}
+
+
+@app.delete("/api/me/watchlist/{token}")
+def my_watchlist_remove(request: Request, token: str) -> dict[str, Any]:
+    """Remove a token (its CoinGecko id) from the caller's watchlist."""
+    from dyor import watchlist as wl
+    uid = _user_id(request)
+    return {"removed": token, **_watch_call(wl.remove, uid, token.strip().lower())}
 
 
 @app.get("/api/token/deep")

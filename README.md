@@ -84,7 +84,8 @@ Agents connect to the hosted server with no install:
 `claude mcp add --transport http dyor https://dyor.cryptoopsec.com/mcp`.
 Tools: `analyze_token`, `resolve_token`, `compare_tokens`, `analyst_memo`,
 `screen_tokens`, `score_portfolio`, `build_barbell`, `backtest`, `narratives`,
-`asset_classes`, `methodology`. Details in [docs/mcp.md](docs/mcp.md); deployment
+`asset_classes`, `methodology`, and with an API key `get_watchlist`, `watch_token`,
+`unwatch_token`. Details in [docs/mcp.md](docs/mcp.md); deployment
 (nginx, pm2, cron, rate limits, admin token) in [DEPLOY.md](DEPLOY.md).
 
 `POST /api/screener/build` is admin-only (`X-Admin-Token` = `DYOR_ADMIN_TOKEN`);

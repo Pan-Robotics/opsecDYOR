@@ -373,6 +373,76 @@ def methodology() -> dict[str, Any]:
     }
 
 
+# ---- watchlist (needs an API key: ?key=cos_... on the MCP URL, or a bearer key) ----------
+
+def _watch_user() -> str | None:
+    c = _CALLER.get()
+    return getattr(c, "user_id", None)
+
+
+_NEED_KEY = {"error": "a watchlist belongs to an account: connect this MCP server with your API key "
+                      "(https://dyor.cryptoopsec.com/mcp?key=cos_...; create one at https://accounts.cryptoopsec.com/account#keys)"}
+
+
+def _board():
+    from dyor.api.app import _stored_board
+    return _stored_board()
+
+
+@mcp.tool()
+@_counted
+def get_watchlist() -> dict[str, Any]:
+    """The account's watchlist: each token's score and tier (0 to 100), gate flags, the move
+    since the previous weekly run, and unlocks due in the next 30 days. `alerts` says whether
+    the account's plan sends Telegram / webhook alerts for these tokens."""
+    from dyor import watchlist as wl
+
+    uid = _watch_user()
+    if not uid:
+        return _NEED_KEY
+    try:
+        lst = wl.get_list(uid)
+        ids = [t["token"] for t in lst.get("tokens", [])]
+        return {"limit": lst.get("limit"), "alerts": lst.get("alerts"), **(wl.rows(ids, _board()) if ids else {"tokens": []})}
+    except wl.WatchlistError as exc:
+        return {"error": str(exc)}
+
+
+@mcp.tool()
+@_counted
+def watch_token(query: str) -> dict[str, Any]:
+    """Add a token to the account's watchlist by CoinGecko id, symbol or name. On Pro and
+    above the account gets alerts for it: tier changes, new gate flags, sharp score moves,
+    and unlocks in the next 7 days."""
+    from dyor import watchlist as wl
+
+    uid = _watch_user()
+    if not uid:
+        return _NEED_KEY
+    tid = wl.resolve_id(query, _board())
+    if not tid:
+        return {"error": f"could not find a token for '{query}'"}
+    try:
+        return {"added": tid, **wl.add(uid, tid)}
+    except wl.WatchlistError as exc:
+        return {"error": str(exc)}
+
+
+@mcp.tool()
+@_counted
+def unwatch_token(token: str) -> dict[str, Any]:
+    """Remove a token (its CoinGecko id, as get_watchlist lists it) from the account's watchlist."""
+    from dyor import watchlist as wl
+
+    uid = _watch_user()
+    if not uid:
+        return _NEED_KEY
+    try:
+        return {"removed": token, **wl.remove(uid, token.strip().lower())}
+    except wl.WatchlistError as exc:
+        return {"error": str(exc)}
+
+
 def main() -> None:
     """Console entry point. Default stdio; --transport sse|streamable-http for HTTP."""
     argv = sys.argv[1:]

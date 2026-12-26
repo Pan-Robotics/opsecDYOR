@@ -227,8 +227,19 @@ export const api = {
   tokensDetail: (peerGroups = false, penalizeMissingCore?: boolean) =>
     get<TokenIndex<TokenDetail>>(`/api/tokens?detail=true&peer_groups=${peerGroups}${penaltyParam(penalizeMissingCore)}`),
   compare: (ids: string[]) => get<CompareResult>(`/api/compare?ids=${encodeURIComponent(ids.join(","))}`),
+  tokens: () => get<TokenIndex>(`/api/tokens`),
+  watchlistBoard: (ids: string[]) => get<WatchBoard>(`/api/watchlist/board?ids=${encodeURIComponent(ids.join(","))}`),
   deep: (id: string) => get<DeepData>(`/api/token/deep?id=${encodeURIComponent(id)}`),
 };
+
+export type WatchRow = {
+  id: string; on_board: boolean; name?: string; symbol?: string | null; image?: string | null; class?: string | null;
+  final_score?: number | null; tier?: string; flags?: string[];
+  prev_score?: number | null; prev_tier?: string | null; change?: number | null;
+  price?: number | null; price_change_24h_pct?: number | null;
+  unlock_30d_share?: number | null; unlock_30d_usd?: number | null;
+};
+export type WatchBoard = { run_id: string | null; collected_at: string | null; previous_run: string | null; scale: number; tokens: WatchRow[] };
 
 export type DeepData = {
   token: string; locked: boolean; upgrade?: string;

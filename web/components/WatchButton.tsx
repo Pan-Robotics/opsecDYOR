@@ -47,7 +47,7 @@ export default function WatchButton({ id, className = "" }: { id: string; classN
       {msg && (
         <span className="text-xs text-muted">
           {msg}{" "}
-          {msg.startsWith("Watching") && <a href={list?.alerts ? alertsUrl : "/pricing"} className="text-brand hover:text-brand2">{list?.alerts ? "Set up alerts" : "See plans"}</a>}
+          {msg.startsWith("Watching") && <><a href="/watchlist" className="text-brand hover:text-brand2">Your watchlist</a>{" · "}<a href={list?.alerts ? alertsUrl : "/pricing"} className="text-brand hover:text-brand2">{list?.alerts ? "Alert channels" : "See plans"}</a></>}
         </span>
       )}
     </span>

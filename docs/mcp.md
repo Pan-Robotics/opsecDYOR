@@ -21,7 +21,9 @@ opinionated, **asset-class-aware**, **gated** assessment — not scraped raw dat
 | `screen_tokens(asset_class?, min_tier?, min_score?, no_flags?, min_real_yield?, max_fdv_mcap?)` | Filter the saved universe by criteria. |
 | `score_portfolio(tokens[])` | Tier/class exposure, avg score, flagged holdings, barbell notes. |
 | `build_barbell(n_satellites?)` | BTC anchor + top-N ungated A/B satellites. |
-| `backtest()` | Per-tier forward return + win-rate from persisted runs. |
+| `backtest()` | Per-tier forward return + win-rate from persisted runs (free plan: summary only). |
+| `get_watchlist()` | The account's watchlist: score, tier, flags, change since the previous run, next 30 days of unlocks. Needs an API key. |
+| `watch_token(query)` / `unwatch_token(token)` | Add (by id, symbol or name) or remove a watched token. Needs an API key; alerts on Pro and above. |
 
 Scores now carry **confidence** (high/medium/low) and **tier_stability** (how
 robust the tier is to ±20% weight perturbation). `analyze_token` defaults to

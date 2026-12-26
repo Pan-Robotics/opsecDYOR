@@ -157,10 +157,10 @@ Surfaced in serializers, CLI, API and web.
 Home · Analyze · Screener · Narratives · Tools · Methodology · API/MCP.
 Components: `TokenReport`, `TokenLink`, `AppState`, `Markdown`, `PriceChart`, `Nav`, `ui`.
 
-**MCP** (`dyor/mcp_server.py`, FastMCP, entry point `dyor-mcp`) — 11 tools:
+**MCP** (`dyor/mcp_server.py`, FastMCP, entry point `dyor-mcp`) — 14 tools:
 `analyze_token` (flagship) · `resolve_token` · `compare_tokens` · `analyst_memo` ·
 `screen_tokens` · `score_portfolio` · `build_barbell` · `backtest` · `narratives` ·
-`asset_classes` · `methodology`. stdio by default;
+`asset_classes` · `methodology` · `get_watchlist` · `watch_token` · `unwatch_token`. stdio by default;
 `--transport streamable-http --port 8765` for hosted. This is the growth Phase-0
 **agent-native distribution wedge**.
 

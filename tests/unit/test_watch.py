@@ -154,3 +154,69 @@ def test_mcp_free_portfolio_is_capped(monkeypatch):
     monkeypatch.setattr(access, "charge", lambda caller, live=0: None)
     out = mcp_server.score_portfolio(["a", "b", "c", "d"])
     assert "up to 3 holdings" in out["error"]
+
+
+# ---- watchlist rows, API and MCP -----------------------------------------------------------
+
+def _board():
+    R = lambda tok, s, tier, flags=(): SimpleNamespace(token=tok, final_score=s, tier=tier, flags=list(flags))
+    recs = {
+        "aave": {"token": "aave", "_class": "defi", "_market": {"name": "Aave", "symbol": "AAVE", "price": 300.0},
+                 "_inputs": {"unlock": {"max_supply": 16e6, "unlock_next_tokens": 160_000, "next_unlock_usd": 4.8e7}}},
+        "uniswap": {"token": "uniswap", "_market": {"name": "Uniswap", "symbol": "UNI"}},
+    }
+    return {"run_id": "r2", "collected_at": None, "by_token": recs,
+            "result_by_token": {"aave": R("aave", 0.573, "C (watchlist)"), "uniswap": R("uniswap", 0.7, "B", ["x"])}}
+
+
+def test_rows_score_change_and_unlocks(monkeypatch):
+    from dyor import watchlist as wl
+
+    monkeypatch.setattr(wl, "_prev_scores", lambda run: ({"aave": (64.0, "B (qualified)")}, "2026-12-21"))
+    out = wl.rows(["aave", "uniswap", "nope"], _board())
+    a, u, n = out["tokens"]
+    assert (a["final_score"], a["prev_score"], a["prev_tier"], a["change"]) == (57.3, 64.0, "B", -6.7)
+    assert a["unlock_30d_share"] == 0.01 and a["unlock_30d_usd"] == 4.8e7
+    assert u["change"] is None and u["flags"] == ["x"]
+    assert n == {"id": "nope", "on_board": False}
+    assert out["previous_run"] == "2026-12-21"
+
+
+def test_resolve_id_by_id_symbol_or_name(monkeypatch):
+    from dyor import watchlist as wl
+    import dyor.resolve as rs
+
+    monkeypatch.setattr(rs, "resolve_query", lambda q: None)
+    b = _board()
+    assert wl.resolve_id("aave", b) == "aave"
+    assert wl.resolve_id("UNI", b) == "uniswap"
+    assert wl.resolve_id("Uniswap", b) == "uniswap"
+    assert wl.resolve_id("Not A Token!", b) is None
+
+
+def test_api_watchlist_needs_an_account_then_works(anon_api, monkeypatch):
+    from dyor import watchlist as wl
+    import dyor.api.app as appmod
+
+    assert anon_api.get("/api/me/watchlist").status_code == 401
+    monkeypatch.setattr(access, "resolve", lambda *a, **k: access.Caller("key", "u:1", user_id="u-1", plan="pro"))
+    monkeypatch.setattr(appmod, "_stored_board", lambda *a, **k: _board())
+    monkeypatch.setattr(wl, "_prev_scores", lambda run: ({}, None))
+    store = {"u-1": ["aave"]}
+    view = lambda uid: {"limit": 50, "alerts": True, "tokens": [{"token": t} for t in store[uid]]}
+    monkeypatch.setattr(wl, "get_list", view)
+    monkeypatch.setattr(wl, "add", lambda uid, t: (store[uid].append(t), view(uid))[1])
+    monkeypatch.setattr(wl, "remove", lambda uid, t: (store[uid].remove(t), view(uid))[1])
+    got = anon_api.get("/api/me/watchlist").json()
+    assert got["alerts"] and [t["id"] for t in got["tokens"]] == ["aave"]
+    assert anon_api.post("/api/me/watchlist", params={"token": "UNI"}).json()["added"] == "uniswap"
+    assert store["u-1"] == ["aave", "uniswap"]
+    assert anon_api.delete("/api/me/watchlist/aave").status_code == 200 and store["u-1"] == ["uniswap"]
+
+
+def test_mcp_watchlist_needs_a_key(monkeypatch):
+    from dyor import mcp_server
+
+    monkeypatch.setattr(mcp_server, "_http_request", lambda: None)   # stdio: no account
+    assert "API key" in mcp_server.get_watchlist()["error"]
+    assert "API key" in mcp_server.watch_token("aave")["error"]

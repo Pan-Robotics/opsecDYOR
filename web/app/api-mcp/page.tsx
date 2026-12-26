@@ -71,6 +71,8 @@ const TOOLS: Tool[] = [
   { sig: "score_portfolio(tokens[], peer_mode='class')", desc: "Score holdings: tier distribution, asset-class exposure, average score, flagged holdings, barbell notes." },
   { sig: "build_barbell(n_satellites=5)", desc: "BTC monetary anchor + the top-N ungated A/B satellites from the saved universe." },
   { sig: "backtest()", desc: "Per-tier average forward return + win-rate from persisted runs." },
+  { sig: "get_watchlist()", desc: "Your account's watchlist with each token's score, tier, gate flags, the move since last week and the next 30 days of unlocks. Needs your API key on the MCP URL." },
+  { sig: "watch_token(query) / unwatch_token(token)", desc: "Add a token by name, symbol or id, or remove one. On Pro and above, watched tokens send alerts to your Telegram or webhook." },
   { sig: "narratives(by='market_cap_change_24h', top=20)", desc: "Which crypto sectors are heating up: CoinGecko categories ranked by momentum, market cap or volume." },
   { sig: "asset_classes()", desc: "List the asset classes and what each is judged on, to explain WHY a token scored as it did." },
   { sig: "methodology()", desc: "Weights, tier thresholds, gates, the treasury hurdle, and the metric glossary, to cite the scoring transparently." },
