@@ -161,13 +161,13 @@ def evaluate(
 
 # --- sinks -----------------------------------------------------------------
 
-_ICON = {"critical": "🔴", "warn": "🟠", "info": "🔵"}
+_ICON = {"critical": "CRIT", "warn": "WARN", "info": "INFO"}
 
 
 def format_alerts(alerts: list[Alert]) -> str:
     if not alerts:
         return "no alerts"
-    return "\n".join(f"{_ICON.get(a.severity, '•')} [{a.kind}] {a.subject}: {a.message}"
+    return "\n".join(f"{_ICON.get(a.severity, '-')} [{a.kind}] {a.subject}: {a.message}"
                      for a in alerts)
 
 

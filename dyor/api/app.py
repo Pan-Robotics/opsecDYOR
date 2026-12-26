@@ -96,6 +96,7 @@ async def _meter(request: Request, call_next):
     except Exception as exc:  # accounts unreachable: say so rather than guess the plan
         return JSONResponse(status_code=503, headers={"Retry-After": "10"},
                             content={"error": f"could not verify the API key right now ({type(exc).__name__}); retry shortly"})
+    request.state.caller = caller
     live = _live_cost(request)
     refusal = await run_in_threadpool(access.charge, caller, live=live)
     if refusal:
@@ -112,6 +113,13 @@ app.add_middleware(
     allow_methods=["GET"],
     allow_headers=["*"],
 )
+
+
+def _full(request: Request) -> bool:
+    """May this caller use the paid tools and deeper data? (dyor.access.full_access)"""
+    from dyor import access
+
+    return access.full_access(getattr(request.state, "caller", None))
 
 
 def _records(source: str) -> list[dict[str, Any]]:
@@ -463,31 +471,60 @@ def screen_endpoint(
 
 
 @app.get("/api/portfolio")
-def portfolio_endpoint(tokens: str = Query(..., description="comma-separated holdings"),
+def portfolio_endpoint(request: Request, tokens: str = Query(..., description="comma-separated holdings"),
                        peer_mode: str = "class") -> dict[str, Any]:
     """Score a portfolio of holdings (comma-separated names/symbols/addresses).
-    Capped at 10 — every holding is a live collection against shared quotas."""
+    Capped at 10 (3 on the free plan): every holding is a live collection against shared quotas."""
+    from dyor.access import FREE_PORTFOLIO_HOLDINGS, UPGRADE_URL
     from dyor.portfolio import score_portfolio
     qs = [t.strip() for t in tokens.split(",") if t.strip()]
     if not qs:
         raise HTTPException(400, "no tokens provided")
     if len(qs) > 10:
         raise HTTPException(422, f"at most 10 holdings per request (got {len(qs)})")
+    if len(qs) > FREE_PORTFOLIO_HOLDINGS and not _full(request):
+        raise HTTPException(403, f"The free plan scores up to {FREE_PORTFOLIO_HOLDINGS} holdings at a time; "
+                                 f"Pro scores up to 10. Plans: {UPGRADE_URL}")
     return score_portfolio(qs, peer_mode=peer_mode)
 
 
 @app.get("/api/barbell")
-def barbell_endpoint(n: int = 5) -> dict[str, Any]:
-    """BTC anchor + top-N ungated A/B satellites from the saved universe."""
+def barbell_endpoint(request: Request, n: int = 5) -> dict[str, Any]:
+    """BTC anchor + top-N ungated A/B satellites from the saved universe (2 on the free plan)."""
+    from dyor.access import FREE_BARBELL_SATELLITES, UPGRADE_URL
     from dyor.portfolio import barbell
-    return barbell(n_satellites=n)
+    n = max(1, min(n, 10))
+    if _full(request) or n <= FREE_BARBELL_SATELLITES:
+        return barbell(n_satellites=n)
+    out = barbell(n_satellites=FREE_BARBELL_SATELLITES)
+    out["limited"] = {"satellites": FREE_BARBELL_SATELLITES, "asked": n, "upgrade": UPGRADE_URL}
+    return out
 
 
 @app.get("/api/backtest")
-def backtest_endpoint() -> dict[str, Any]:
-    """Per-tier forward return from persisted runs."""
+def backtest_endpoint(request: Request) -> dict[str, Any]:
+    """Per-tier forward return from persisted runs. The free plan gets the summary
+    (how many samples) without the per-tier returns."""
+    from dyor.access import UPGRADE_URL
     from dyor.backtest import backtest
-    return backtest()
+    out = backtest()
+    if _full(request):
+        return out
+    return {"samples": out.get("samples", 0), "tokens": out.get("tokens"), "note": out.get("note", ""),
+            "tiers": sorted((out.get("by_tier") or {}).keys()), "locked": True, "upgrade": UPGRADE_URL}
+
+
+@app.get("/api/token/deep")
+def token_deep(request: Request, id: str = Query(..., description="CoinGecko id, e.g. aave")) -> dict[str, Any]:
+    """Deeper data for one token: the 12-month unlock calendar, and score, tier and key
+    figures at every stored run. Paid plans; free callers get `locked: true` and no data."""
+    from dyor.access import UPGRADE_URL
+    if not is_gecko_id(id):
+        raise HTTPException(422, "not a CoinGecko id")
+    if not _full(request):
+        return {"token": id, "locked": True, "upgrade": UPGRADE_URL}
+    from dyor.deep import deep_data
+    return deep_data(id)
 
 
 @app.get("/api/chart")

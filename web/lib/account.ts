@@ -110,3 +110,28 @@ export function captureCampaign(): void {
 export function campaignTag(): string | null {
   try { return sessionStorage.getItem(CAMPAIGN_KEY); } catch { return null; }
 }
+
+// ---- watchlist (lives on the account; alerts for it need a plan with "alerts") ----------
+export type Watchlist = { limit: number; alerts: boolean; tokens: { token: string; created_at: string }[] };
+
+export async function fetchWatchlist(): Promise<Watchlist | null> {
+  try {
+    const r = await fetch(`${ACCOUNTS_URL}/me/watchlist`, { credentials: "include" });
+    return r.ok ? ((await r.json()) as Watchlist) : null;
+  } catch { return null; }
+}
+
+/** Add or remove a token. Resolves to the new list, or an error to show. */
+export async function setWatched(token: string, on: boolean): Promise<{ tokens: Watchlist["tokens"] } | { error: string }> {
+  try {
+    const r = on
+      ? await fetch(`${ACCOUNTS_URL}/me/watchlist`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })
+      : await fetch(`${ACCOUNTS_URL}/me/watchlist/${encodeURIComponent(token)}`, { method: "DELETE", credentials: "include" });
+    const d = (await r.json().catch(() => ({}))) as { tokens?: Watchlist["tokens"]; error?: string };
+    return r.ok && d.tokens ? { tokens: d.tokens } : { error: d.error ?? `request failed (${r.status})` };
+  } catch { return { error: "the accounts service could not be reached; try again in a moment" }; }
+}
+
+/** Paid tools and deeper data (admins and exempt accounts carry every feature). */
+export const hasTools = (u: AccountUser | null) => Boolean(u?.features?.includes("tools"));
+export const alertsUrl = `${ACCOUNTS_URL}/account#alerts`;

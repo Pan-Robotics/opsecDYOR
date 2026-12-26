@@ -171,6 +171,93 @@ def _cmd_refresh(args: argparse.Namespace) -> int:
           f"{len(found)} alert(s)", file=sys.stderr)
     _print_feed_summary(records, errors)
     alerts.emit(found)
+    _dispatch_watched(prev_results, curr_results, records)
+    return 0
+
+
+def _dispatch_watched(prev_results, curr_results, records: list[dict]) -> None:
+    """Hand run-over-run changes on watched tokens to accounts for delivery."""
+    from dyor import watch
+
+    watched = watch.safe(watch.fetch_watched)
+    if not watched:
+        return
+    names = {r.get("token"): (r.get("_market") or {}).get("name") for r in records}
+    state = watch.load_state()
+    found = watch.board_alerts(prev_results, curr_results, names, set(watched), state)
+    res = watch.safe(lambda: watch.dispatch(found), {}) if found else {}
+    watch.save_state(state)
+    print(f"refresh: {len(found)} watchlist alert(s) for {len(watched)} watched token(s); "
+          f"delivered {res.get('alerts', 0)} to {res.get('sent', 0)} channel(s)", file=sys.stderr)
+
+
+def _local_analyze(token: str, attempts: int = 4) -> dict | None:
+    """A live analysis through the local API (loopback = the site's own calls, unmetered).
+    Going through the API keeps it inside the API's live-analysis slots and rate
+    limiters, and lets it refresh the token on the board in place."""
+    import time
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    url = f"http://127.0.0.1:8077/api/analyze?q={urllib.parse.quote(token)}&peer_mode=class"
+    for i in range(attempts):
+        try:
+            with urllib.request.urlopen(url, timeout=240) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (429, 503):
+                print(f"  {token}: HTTP {exc.code}", file=sys.stderr)
+                return None
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            print(f"  {token}: {type(exc).__name__}", file=sys.stderr)
+        time.sleep(20 * (i + 1))
+    return None
+
+
+def _cmd_watch_check(args: argparse.Namespace) -> int:
+    """Daily: re-score each watched token live, check unlocks due in 7 days, and hand
+    any changes to accounts for delivery (Telegram, webhooks, team routes)."""
+    from dyor import watch
+    from dyor.ingestion.llama_unlocks import LlamaUnlocksClient, unlock_summary
+
+    tokens = watch.safe(watch.fetch_watched)
+    if tokens is None:
+        return 1
+    tokens = tokens[: args.limit]
+    if not tokens:
+        print("watch-check: no watched tokens with a live alert channel", file=sys.stderr)
+        return 0
+    state = watch.load_state()
+    found: list[dict] = []
+    scored = 0
+    with LlamaUnlocksClient(load_config()) as lu:
+        for tok in tokens:
+            d = _local_analyze(tok) if not args.unlocks_only else None
+            name = None
+            market: dict = {}
+            if d and d.get("score"):
+                scored += 1
+                sc = d["score"]
+                name = (d.get("resolved") or {}).get("name")
+                market = (d.get("record") or {}).get("market") or {}
+                curr = watch.state_of(sc.get("final_score"), sc.get("tier"), sc.get("flags"))
+                if curr["score"] is not None:
+                    found += watch.compare(tok, state.get(tok), curr, name=name)
+                    state[tok] = curr
+            key = _try(lambda t=tok: lu.find(t))
+            schedule = _try(lambda k=key: lu.schedule(k)) if key else None
+            summary = unlock_summary(schedule, horizon_days=watch.UNLOCK_HORIZON_DAYS) if schedule else None
+            u = watch.unlock_alert(tok, summary, name=name, price=market.get("price"), volume_24h=market.get("volume_24h"))
+            if u:
+                found.append(u)
+    watch.save_state(state)
+    res = watch.safe(lambda: watch.dispatch(found), {}) if found else {}
+    print(f"watch-check: {len(tokens)} watched, {scored} re-scored, {len(found)} alert(s); "
+          f"delivered {res.get('alerts', 0)} to {res.get('sent', 0)} channel(s), {res.get('failed', 0)} failed",
+          file=sys.stderr)
+    for a in found:
+        print(f"  [{a['severity']}] {a['token']}: {a['message']}", file=sys.stderr)
     return 0
 
 
@@ -354,6 +441,11 @@ def main(argv: list[str] | None = None) -> int:
                               "(by default they are unioned in, so the screener keeps the "
                               "majors and every asset class regardless of TVL churn)")
     refresh.set_defaults(func=_cmd_refresh)
+
+    wc = sub.add_parser("watch-check", help="daily: re-score watched tokens, check 7-day unlocks, send alerts")
+    wc.add_argument("--limit", type=int, default=150, help="most tokens to re-score in one run")
+    wc.add_argument("--unlocks-only", action="store_true", help="skip the live re-score; only check unlocks")
+    wc.set_defaults(func=_cmd_watch_check)
 
     score = sub.add_parser("score", help="score a token universe")
     score.add_argument("--json", help="path to a JSON array of token records")

@@ -5,6 +5,7 @@ import { serverApi } from "@/lib/api";
 import { SITE, abs, breadcrumbJsonLd, jsonLd, snippet, tierLetter } from "@/lib/seo";
 import GatedTokenReport from "@/components/GatedTokenReport";
 import TokenLink from "@/components/TokenLink";
+import DeepData from "@/components/DeepData";
 
 // Permanent, server-rendered page per token on the board: the full report in
 // HTML (a crawler sees the ledger), regenerated hourly, with its own title,
@@ -84,6 +85,8 @@ export default async function TokenPage({ params }: Props) {
       </nav>
 
       <GatedTokenReport a={a} headingTag="h1" permalink={false} />
+
+      <DeepData id={id} />
 
       {a.summary && (
         <section className="card">

@@ -40,6 +40,10 @@ ANON_LIMITS = {"live_per_day": 10, "calls_per_day": 25, "calls_per_month": None}
 
 UPGRADE_URL = "https://dyor.cryptoopsec.com/pricing"
 
+# Tools and deeper data: paid plans get all of it, free and anonymous callers a sample.
+FREE_PORTFOLIO_HOLDINGS = 3
+FREE_BARBELL_SATELLITES = 2
+
 
 def enabled() -> bool:
     return os.environ.get("DYOR_METERING", "1") != "0"
@@ -59,6 +63,14 @@ class Caller:
 
 class KeyRejected(Exception):
     """An API key was sent but is not valid (revoked, mistyped, or unknown)."""
+
+
+def full_access(caller: "Caller | None") -> bool:
+    """Paid tools and deeper data. None means no plan check applies: metering is off
+    (tests, a stdio MCP server) or the call never went through one."""
+    if caller is None:
+        return True
+    return caller.kind == "ssr" or caller.exempt or caller.plan not in ("free", "")
 
 
 # ---- client identity -------------------------------------------------------------

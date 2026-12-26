@@ -74,6 +74,18 @@ _LIVE_COST = {
 }
 
 
+import contextvars
+
+# The plan check's caller for the tool call in progress (None: no check applies).
+_CALLER: contextvars.ContextVar = contextvars.ContextVar("dyor_caller", default=None)
+
+
+def _full() -> bool:
+    from dyor import access
+
+    return access.full_access(_CALLER.get())
+
+
 def _http_request():
     """The HTTP request behind the current tool call (streamable HTTP), or None (stdio, tests)."""
     try:
@@ -110,6 +122,7 @@ def _counted(fn):
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         caller, live, refusal = _meter(fn.__name__, kwargs)
+        _CALLER.set(caller)
         if refusal:
             telemetry.record("mcp", fn.__name__, False, 0.0)
             return refusal
@@ -266,8 +279,12 @@ def score_portfolio(tokens: list[str], peer_mode: str = "class") -> dict[str, An
     """Score a portfolio of holdings (names/symbols/addresses). Returns tier
     distribution, asset-class exposure, average score, gate-flagged holdings, and
     barbell-heuristic notes (is there a monetary anchor? over-diversified?)."""
+    from dyor.access import FREE_PORTFOLIO_HOLDINGS, UPGRADE_URL
     from dyor.portfolio import score_portfolio as _sp
 
+    if len(tokens) > FREE_PORTFOLIO_HOLDINGS and not _full():
+        return {"error": f"The free plan scores up to {FREE_PORTFOLIO_HOLDINGS} holdings at a time; "
+                         f"Pro scores up to 10. Plans: {UPGRADE_URL}"}
     return _sp(tokens[:10], peer_mode=peer_mode)  # each holding is a live analysis
 
 
@@ -276,9 +293,15 @@ def score_portfolio(tokens: list[str], peer_mode: str = "class") -> dict[str, An
 def build_barbell(n_satellites: int = 5) -> dict[str, Any]:
     """Build the thesis' Barbell: a BTC monetary anchor + the top-N ungated,
     A/B-tier satellites from the saved universe. Concentrate, don't over-diversify."""
+    from dyor.access import FREE_BARBELL_SATELLITES, UPGRADE_URL
     from dyor.portfolio import barbell
 
-    return barbell(n_satellites=n_satellites)
+    n_satellites = max(1, min(n_satellites, 10))
+    if _full() or n_satellites <= FREE_BARBELL_SATELLITES:
+        return barbell(n_satellites=n_satellites)
+    out = barbell(n_satellites=FREE_BARBELL_SATELLITES)
+    out["limited"] = {"satellites": FREE_BARBELL_SATELLITES, "asked": n_satellites, "upgrade": UPGRADE_URL}
+    return out
 
 
 @mcp.tool()
@@ -287,9 +310,15 @@ def backtest() -> dict[str, Any]:
     """Does the tier predict forward returns? Computes per-tier average forward
     return + win-rate from persisted runs (entry price at collection to now). Small
     sample early; compounds as `dyor refresh` runs accumulate."""
+    from dyor.access import UPGRADE_URL
     from dyor.backtest import backtest as _bt
 
-    return _bt()
+    out = _bt()
+    if _full():
+        return out
+    return {"samples": out.get("samples", 0), "tokens": out.get("tokens"), "note": out.get("note", ""),
+            "locked": True, "upgrade": UPGRADE_URL,
+            "detail": "Per-tier returns and win rates come with the Pro plan."}
 
 
 @mcp.tool()

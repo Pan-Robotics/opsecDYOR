@@ -5,6 +5,23 @@ import { api, type BacktestResult, type BarbellResult, type PortfolioResult } fr
 import { fmt, Spinner, TierBadge, Warning } from "@/components/ui";
 import TokenLink from "@/components/TokenLink";
 import { useStickyState } from "@/components/AppState";
+import Link from "next/link";
+import { Lock } from "lucide-react";
+import { hasTools, useAccount } from "@/lib/account";
+
+function usePaid() {
+  const { user, loading } = useAccount();
+  return { paid: hasTools(user), loading };
+}
+
+function Upgrade({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 text-sm text-muted">
+      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden />
+      <span>{children} <Link href="/pricing" className="text-brand hover:text-brand2">See plans</Link></span>
+    </p>
+  );
+}
 
 export default function ToolsPage() {
   return (
@@ -12,6 +29,7 @@ export default function ToolsPage() {
       <div>
         <h1 className="text-2xl font-semibold text-white sm:text-3xl">Tools</h1>
         <p className="mt-1 text-muted">Portfolio scoring, the Barbell builder, and a tier backtest. Research aids, not advice.</p>
+        <FreeNote />
       </div>
       <PortfolioTool />
       <BarbellTool />
@@ -20,8 +38,15 @@ export default function ToolsPage() {
   );
 }
 
+function FreeNote() {
+  const { paid, loading } = usePaid();
+  if (loading || paid) return null;
+  return <div className="mt-3"><Upgrade>The free plan gets a sample: up to 3 holdings in the portfolio scorer, 2 Barbell satellites, and the backtest summary. Pro opens all of it.</Upgrade></div>;
+}
+
 function PortfolioTool() {
-  const [input, setInput] = useStickyState("tools:pf:input", "bitcoin, ethereum, solana, aave, dogecoin");
+  const { paid } = usePaid();
+  const [input, setInput] = useStickyState("tools:pf:input", "bitcoin, ethereum, aave");
   const [res, setRes] = useStickyState<PortfolioResult | null>("tools:pf:res", null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +64,7 @@ function PortfolioTool() {
   return (
     <section className="card space-y-3">
       <h2 className="font-semibold text-white">Portfolio scorer</h2>
-      <p className="text-sm text-muted">Enter holdings (names/symbols/addresses, comma or newline separated).</p>
+      <p className="text-sm text-muted">Enter holdings (names/symbols/addresses, comma or newline separated). Up to {paid ? 10 : 3} at a time.</p>
       <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} className="input" />
       <button onClick={run} disabled={loading} className="btn">{loading ? "Scoring..." : "Score portfolio"}</button>
       {loading && <Spinner label="Analyzing each holding live..." />}
@@ -112,6 +137,7 @@ function BarbellTool() {
             </div>
           ))}
           <p className="text-xs text-muted">{res.rationale}</p>
+          {res.limited && <Upgrade>The free plan shows {res.limited.satellites} of the {res.limited.asked} satellites you asked for.</Upgrade>}
         </div>
       )}
     </section>
@@ -141,6 +167,7 @@ function BacktestTool() {
       {res && (
         <div className="space-y-2">
           <div className="text-xs text-muted">{res.samples} samples, {res.tokens ?? 0} tokens</div>
+          {res.locked && <Upgrade>Per-tier average returns and win rates{res.tiers?.length ? ` for tiers ${res.tiers.join(", ")}` : ""} come with Pro.</Upgrade>}
           {res.by_tier && Object.keys(res.by_tier).length > 0 ? (
             <table className="w-full max-w-md text-sm">
               <thead className="text-left text-xs uppercase text-muted"><tr className="border-b border-edge"><th className="p-2">Tier</th><th className="p-2">n</th><th className="p-2">Avg return</th><th className="p-2">Win rate</th></tr></thead>

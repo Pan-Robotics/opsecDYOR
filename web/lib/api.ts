@@ -227,6 +227,19 @@ export const api = {
   tokensDetail: (peerGroups = false, penalizeMissingCore?: boolean) =>
     get<TokenIndex<TokenDetail>>(`/api/tokens?detail=true&peer_groups=${peerGroups}${penaltyParam(penalizeMissingCore)}`),
   compare: (ids: string[]) => get<CompareResult>(`/api/compare?ids=${encodeURIComponent(ids.join(","))}`),
+  deep: (id: string) => get<DeepData>(`/api/token/deep?id=${encodeURIComponent(id)}`),
+};
+
+export type DeepData = {
+  token: string; locked: boolean; upgrade?: string;
+  unlocks?: {
+    max_supply: number | null; total_12m: number; total_12m_share: number | null;
+    months: { start: string; tokens: number; share: number | null }[];
+    by_section: { label: string; tokens: number; share: number | null }[];
+  } | null;
+  history?: { date: string; score: number | null; tier: string }[];
+  series?: Record<string, number | string | null>[];
+  series_fields?: string[];
 };
 
 export type OpenApiParam = {
@@ -256,8 +269,10 @@ export type BarbellResult = {
   anchor: { token: string; tier: string | null; score: number | null };
   satellites: { token: string; class: string | null; score: number; tier: string }[];
   rationale: string;
+  limited?: { satellites: number; asked: number; upgrade: string };
 };
 export type BacktestResult = {
   samples: number; tokens?: number; note: string;
+  locked?: boolean; tiers?: string[]; upgrade?: string;
   by_tier?: Record<string, { n: number; avg_return: number; win_rate: number }>;
 };
